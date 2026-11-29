@@ -14,6 +14,9 @@
 //! In stdgo's implementation, `establishSocks5Tunnel` natively supports sending domain names
 //! directly via ATYP `0x03`, preserving full privacy and remote resolution compatibility.
 const std = @import("std");
+const io_mod = @import("../../io.zig");
+const binary = @import("../../encoding/binary.zig");
+const strings = @import("../../strings.zig");
 
 pub const Socks5Error = error{
     Socks5InvalidVersion,
@@ -118,9 +121,8 @@ pub fn establishWithReaderWriter(
     try w.writeByte(0x00);
 
     // ATYP and Address
-    const bare_host = if (target_host.len >= 2 and
-        target_host[0] == '[' and
-        target_host[target_host.len - 1] == ']')
+    const bare_host = if (strings.hasPrefix(target_host, "[") and
+        strings.hasSuffix(target_host, "]"))
         target_host[1 .. target_host.len - 1]
     else
         target_host;
@@ -137,16 +139,14 @@ pub fn establishWithReaderWriter(
         }
     } else |_| {
         // ATYP = Domain Name (proxy resolves DNS remotely)
-        if (bare_host.len > 255) return error.Socks5AddressTypeNotSupported;
+        if (bare_host.len == 0 or bare_host.len > 255) return error.Socks5AddressTypeNotSupported;
         try w.writeByte(0x03);
         try w.writeByte(@intCast(bare_host.len));
         try w.writeAll(bare_host);
     }
 
     // Port (2 bytes big-endian)
-    var port_buf: [2]u8 = undefined;
-    std.mem.writeInt(u16, &port_buf, target_port, .big);
-    try w.writeAll(&port_buf);
+    try binary.write(w, binary.BigEndian, u16, target_port);
     try w.flush();
 
     // 4. Read Connection Response
@@ -195,19 +195,8 @@ pub fn establishWithReaderWriter(
     }
 }
 
-fn readExact(r: anytype, out: []u8) !void {
-    var total: usize = 0;
-    while (total < out.len) {
-        if (r.buffered().len == 0) {
-            try r.fillMore();
-        }
-        const avail = r.buffered();
-        if (avail.len == 0) return error.EndOfStream;
-        const n = @min(avail.len, out.len - total);
-        @memcpy(out[total .. total + n], avail[0..n]);
-        r.toss(n);
-        total += n;
-    }
+fn readExact(r: *io_mod.Reader, out: []u8) !void {
+    _ = try io_mod.readFull(r, out);
 }
 
 test "socks5: username/password auth verification" {

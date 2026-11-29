@@ -1,6 +1,7 @@
 //! HTTP/HTTPS Transport executing round trips over TCP / TLS streams.
 const std = @import("std");
 const strings = @import("../../strings.zig");
+const hostport = @import("../hostport.zig");
 const Request = @import("request.zig").Request;
 const parseUrlTarget = @import("request.zig").parseUrlTarget;
 const Response = @import("response.zig").Response;
@@ -498,11 +499,9 @@ pub const Transport = struct {
 
         var effective_proxy_url: ?[]const u8 = self.options.proxy_url;
         if (effective_proxy_url == null and self.options.proxy_from_env) {
-            const is_ipv6_target = strings.contains(target.host, ":");
-            const host_with_port = if (is_ipv6_target)
-                try std.fmt.allocPrint(self.allocator, "[{s}]:{d}", .{ target.host, target.port })
-            else
-                try std.fmt.allocPrint(self.allocator, "{s}:{d}", .{ target.host, target.port });
+            var port_buf: [8]u8 = undefined;
+            const port_str = try std.fmt.bufPrint(&port_buf, "{d}", .{target.port});
+            const host_with_port = try hostport.joinHostPort(self.allocator, target.host, port_str);
             defer self.allocator.free(host_with_port);
 
             if (self.options.env_lookup) |lookup| {

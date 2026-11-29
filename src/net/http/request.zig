@@ -1,6 +1,7 @@
 //! HTTP Request representation conforming to Go's net/http Request.
 const std = @import("std");
 const strings = @import("../../strings.zig");
+const base64 = @import("../../encoding/base64.zig");
 const Method = @import("method.zig").Method;
 const Header = @import("header.zig").Header;
 const io = @import("../../io.zig");
@@ -184,11 +185,8 @@ pub const Request = struct {
         if (!std.ascii.startsWithIgnoreCase(auth, "Basic ")) return null;
 
         const b64 = strings.trim(auth[6..], " \t");
-        const dec_size = try std.base64.standard.Decoder.calcSizeForSlice(b64);
-        const decoded = try allocator.alloc(u8, dec_size);
+        const decoded = try base64.std_encoding.decodeString(allocator, b64);
         defer allocator.free(decoded);
-
-        try std.base64.standard.Decoder.decode(decoded, b64);
 
         const creds = strings.cut(decoded, ":") orelse return null;
         const u = try allocator.dupe(u8, creds.before);
@@ -277,13 +275,13 @@ pub const Request = struct {
         const raw = try std.fmt.allocPrint(self.allocator, "{s}:{s}", .{ username, password });
         defer self.allocator.free(raw);
 
-        const enc_len = std.base64.standard.Encoder.calcSize(raw.len);
-        const encoded = try self.allocator.alloc(u8, enc_len + 6);
+        const b64 = try base64.std_encoding.encodeToString(self.allocator, raw);
+        defer self.allocator.free(b64);
+
+        const encoded = try std.fmt.allocPrint(self.allocator, "Basic {s}", .{b64});
         var owned_by_extra = false;
         errdefer if (!owned_by_extra) self.allocator.free(encoded);
 
-        @memcpy(encoded[0..6], "Basic ");
-        _ = std.base64.standard.Encoder.encode(encoded[6..], raw);
         try self.extra_strings.append(self.allocator, encoded);
         owned_by_extra = true;
         try self.header.set("Authorization", encoded);
