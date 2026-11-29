@@ -158,6 +158,7 @@ pub const HttpConn = struct {
     }
 
     pub fn read(self: *HttpConn, buf: []u8) !usize {
+        if (buf.len == 0) return 0;
         try self.checkDeadline();
         const r = self.reader();
         while (r.seek == r.end) {

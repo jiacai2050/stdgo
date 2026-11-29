@@ -1,5 +1,6 @@
 //! HTTP Response representation conforming to Go's net/http Response.
 const std = @import("std");
+const strings = @import("../../strings.zig");
 const Header = @import("header.zig").Header;
 const Status = @import("status.zig").Status;
 const HttpConn = @import("conn.zig").HttpConn;
@@ -309,7 +310,7 @@ pub const ResponseBodyReader = struct {
             }
         }
 
-        const trimmed = std.mem.trim(u8, hex_buf[0..hex_len], " \t");
+        const trimmed = strings.trim(hex_buf[0..hex_len], " \t");
         return std.fmt.parseInt(usize, trimmed, 16) catch error.MalformedChunkSize;
     }
 };

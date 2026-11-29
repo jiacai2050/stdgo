@@ -26,7 +26,10 @@ This document outlines the project scope, architectural conventions, and develop
    - Never use low-level POSIX `setsockopt(SO_RCVTIMEO/SO_SNDTIMEO)`. Timeouts must always be driven by Zig 0.17's native `std.Io.Timeout` abstractions (`options.timeout` on `IpAddress.connect` / `HostName.connect`).
 4. **Memory Safety & Ownership**:
    - Follow TigerStyle memory safety practices: dynamically allocated resources (e.g. `Request.extra_strings`) must have clearly tracked lifetimes and be explicitly cleaned up on `deinit` without leaving dangling pointers.
-5. **Project Structure**:
+5. **Dogfooding & Reuse Internal Modules**:
+   - Prefer reusing `stdgo`'s own module functions (e.g., `strings.cut`, `strings.trim`, `strings.hasPrefix`, `strings.index`, `bytes.*`, `io.*`) across packages instead of duplicating hand-rolled logic or calling low-level `std.mem.*` helpers directly.
+   - Fall back to Zig `std` APIs when there is a meaningful performance or protocol-correctness advantage (e.g., using `std.ascii.eqlIgnoreCase` / `std.ascii.startsWithIgnoreCase` for ASCII-only HTTP headers and schemes instead of Unicode `strings.equalFold`).
+6. **Project Structure**:
    - `src/`: Pure library modules only.
    - `examples/`: Runnable example programs (e.g., `examples/overview.zig`).
 

@@ -132,7 +132,7 @@ pub const ConnPool = struct {
             }
             if (entry.port == port and
                 entry.is_tls == is_tls and
-                std.mem.eql(u8, entry.host, host))
+                std.ascii.eqlIgnoreCase(entry.host, host))
             {
                 const conn = entry.conn;
                 self.allocator.free(entry.host);
@@ -156,7 +156,7 @@ pub const ConnPool = struct {
         for (self.entries.items) |entry| {
             if (entry.port == port and
                 entry.is_tls == is_tls and
-                std.mem.eql(u8, entry.host, host))
+                std.ascii.eqlIgnoreCase(entry.host, host))
             {
                 count += 1;
             }

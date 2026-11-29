@@ -1,36 +1,37 @@
 //! HTTP/HTTPS Proxy detection, environment parsing, and proxy authentication.
 const std = @import("std");
 const base64 = @import("../../encoding/base64.zig");
+const strings = @import("../../strings.zig");
 const Allocator = std.mem.Allocator;
 
 /// Checks whether `host` (which may include a port like `example.com:8080`) matches NO_PROXY rules.
 pub fn isNoProxy(no_proxy: []const u8, host_with_port: []const u8) bool {
-    const trimmed_rule = std.mem.trim(u8, no_proxy, " \t\r\n");
+    const trimmed_rule = strings.trimSpace(no_proxy);
     if (trimmed_rule.len == 0) return false;
     if (std.mem.eql(u8, trimmed_rule, "*")) return true;
 
     // Separate host and port (handling bracketed IPv6 literals with or without port)
     var req_host = host_with_port;
-    if (std.mem.startsWith(u8, host_with_port, "[")) {
-        if (std.mem.indexOfScalar(u8, host_with_port, ']')) |rb| {
-            req_host = host_with_port[1..rb];
+    if (strings.cutPrefix(host_with_port, "[")) |after_lb| {
+        if (strings.cut(after_lb, "]")) |parts| {
+            req_host = parts.before;
         }
-    } else if (std.mem.indexOfScalar(u8, host_with_port, ':')) |first_colon| {
-        if (std.mem.lastIndexOfScalar(u8, host_with_port, ':').? == first_colon) {
+    } else if (strings.index(host_with_port, ":")) |first_colon| {
+        if (strings.lastIndex(host_with_port, ":").? == first_colon) {
             req_host = host_with_port[0..first_colon];
         }
     }
 
     var iter = std.mem.splitScalar(u8, no_proxy, ',');
     while (iter.next()) |raw_entry| {
-        const entry = std.mem.trim(u8, raw_entry, " \t\r\n");
+        const entry = strings.trimSpace(raw_entry);
         if (entry.len == 0) continue;
         if (std.mem.eql(u8, entry, "*")) return true;
 
         // Exact match with full host:port
         if (std.ascii.eqlIgnoreCase(entry, host_with_port)) return true;
 
-        const entry_host = if (entry.len >= 2 and entry[0] == '[' and entry[entry.len - 1] == ']')
+        const entry_host = if (strings.hasPrefix(entry, "[") and strings.hasSuffix(entry, "]"))
             entry[1 .. entry.len - 1]
         else
             entry;
@@ -39,7 +40,7 @@ pub fn isNoProxy(no_proxy: []const u8, host_with_port: []const u8) bool {
         if (std.ascii.eqlIgnoreCase(entry_host, req_host)) return true;
 
         // Domain suffix match (e.g. .example.com or example.com matching sub.example.com)
-        const domain = if (std.mem.startsWith(u8, entry_host, ".")) entry_host[1..] else entry_host;
+        const domain = strings.trimPrefix(entry_host, ".");
         if (std.ascii.endsWithIgnoreCase(req_host, domain)) {
             if (req_host.len == domain.len) return true;
             if (req_host.len > domain.len and req_host[req_host.len - domain.len - 1] == '.') {
@@ -76,7 +77,7 @@ pub fn proxyFromEnvWithMap(
     }
 
     if (proxy_val) |p| {
-        const trimmed = std.mem.trim(u8, p, " \t\r\n");
+        const trimmed = strings.trimSpace(p);
         if (trimmed.len > 0) {
             return try allocator.dupe(u8, trimmed);
         }
@@ -109,17 +110,12 @@ pub fn proxyFromEnvWithLookup(
     }
 
     if (proxy_val) |p| {
-        const trimmed = std.mem.trim(u8, p, " \t\r\n");
+        const trimmed = strings.trimSpace(p);
         if (trimmed.len > 0) {
-            // Accept http://, https://, socks5://, or socks5h:// proxy schemes.
-            // Note: `socks5://` historically indicated local DNS resolution, whereas `socks5h://`
-            // explicitly requests remote DNS resolution at the proxy host to prevent DNS
-            // leaks or poisoning. stdgo treats both transparently by passing the remote
-            // domain to the SOCKS5 handshake (RFC 1928 ATYP 0x03).
-            if (std.mem.startsWith(u8, trimmed, "http://") or
-                std.mem.startsWith(u8, trimmed, "https://") or
-                std.mem.startsWith(u8, trimmed, "socks5://") or
-                std.mem.startsWith(u8, trimmed, "socks5h://"))
+            if (std.ascii.startsWithIgnoreCase(trimmed, "http://") or
+                std.ascii.startsWithIgnoreCase(trimmed, "https://") or
+                std.ascii.startsWithIgnoreCase(trimmed, "socks5://") or
+                std.ascii.startsWithIgnoreCase(trimmed, "socks5h://"))
             {
                 return try allocator.dupe(u8, trimmed);
             }
@@ -149,17 +145,19 @@ pub const ProxyDetails = struct {
 /// clean_proxy_url = "http://proxy.com:8080"
 /// proxy_auth = "Basic YWRtaW46c2VjcmV0MTIz"
 pub fn parseProxyDetails(allocator: Allocator, raw_proxy_url: []const u8) !ProxyDetails {
-    const is_socks = std.mem.startsWith(u8, raw_proxy_url, "socks5://") or
-        std.mem.startsWith(u8, raw_proxy_url, "socks5h://");
+    const is_socks = std.ascii.startsWithIgnoreCase(raw_proxy_url, "socks5://") or
+        std.ascii.startsWithIgnoreCase(raw_proxy_url, "socks5h://");
 
-    const scheme_sep = std.mem.indexOf(u8, raw_proxy_url, "://");
+    const scheme_sep = strings.index(raw_proxy_url, "://");
     const prefix_len = if (scheme_sep) |idx| idx + 3 else 0;
     const scheme = if (scheme_sep) |idx| raw_proxy_url[0 .. idx + 3] else "http://";
     const rest = raw_proxy_url[prefix_len..];
+    const auth_end = strings.indexAny(rest, "/?#") orelse rest.len;
+    const authority = rest[0..auth_end];
 
-    const at_idx = std.mem.indexOfScalar(u8, rest, '@');
+    const at_idx = strings.lastIndex(authority, "@");
     if (at_idx) |idx| {
-        const userinfo = rest[0..idx];
+        const userinfo = authority[0..idx];
         const host_port = rest[idx + 1 ..];
 
         const clean_url = try std.fmt.allocPrint(allocator, "{s}{s}", .{ scheme, host_port });
@@ -170,9 +168,9 @@ pub fn parseProxyDetails(allocator: Allocator, raw_proxy_url: []const u8) !Proxy
         var socks_pass: ?[]const u8 = null;
 
         if (is_socks) {
-            if (std.mem.indexOfScalar(u8, userinfo, ':')) |colon| {
-                socks_user = try allocator.dupe(u8, userinfo[0..colon]);
-                socks_pass = try allocator.dupe(u8, userinfo[colon + 1 ..]);
+            if (strings.cut(userinfo, ":")) |creds| {
+                socks_user = try allocator.dupe(u8, creds.before);
+                socks_pass = try allocator.dupe(u8, creds.after);
             } else {
                 socks_user = try allocator.dupe(u8, userinfo);
             }
@@ -226,6 +224,18 @@ test "proxy parseProxyDetails basic auth" {
     try std.testing.expectEqualStrings("http://proxy.example.com:8888", details.clean_proxy_url);
     try std.testing.expect(details.proxy_auth != null);
     try std.testing.expectEqualStrings("Basic YWRtaW46c2VjcmV0MTIz", details.proxy_auth.?);
+
+    // Password containing '@'
+    var at_pass = try parseProxyDetails(allocator, "http://user:p@ss@proxy.example.com:8888");
+    defer at_pass.deinit(allocator);
+    try std.testing.expectEqualStrings("http://proxy.example.com:8888", at_pass.clean_proxy_url);
+    try std.testing.expect(at_pass.proxy_auth != null);
+
+    // '@' in path must not be treated as userinfo
+    var at_path = try parseProxyDetails(allocator, "http://proxy.example.com:8888/@path");
+    defer at_path.deinit(allocator);
+    try std.testing.expectEqualStrings("http://proxy.example.com:8888/@path", at_path.clean_proxy_url);
+    try std.testing.expect(at_path.proxy_auth == null);
 }
 
 test "proxy proxyFromEnvWithLookup" {

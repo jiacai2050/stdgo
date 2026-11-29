@@ -1,5 +1,6 @@
 //! RFC 6265 HTTP Cookie implementation corresponding to Go's net/http Cookie.
 const std = @import("std");
+const strings = @import("../../strings.zig");
 
 pub const SameSite = enum {
     default,
@@ -86,9 +87,9 @@ pub const CookieIterator = struct {
             const pair = self.raw[start..self.index];
             if (self.index < self.raw.len) self.index += 1;
 
-            if (std.mem.indexOfScalar(u8, pair, '=')) |eq| {
-                const name = std.mem.trim(u8, pair[0..eq], " \t");
-                var value = std.mem.trim(u8, pair[eq + 1 ..], " \t");
+            if (strings.cut(pair, "=")) |kv| {
+                const name = strings.trim(kv.before, " \t");
+                var value = strings.trim(kv.after, " \t");
                 if (value.len >= 2 and value[0] == '"' and value[value.len - 1] == '"') {
                     value = value[1 .. value.len - 1];
                 }
@@ -104,13 +105,14 @@ pub const CookieIterator = struct {
 pub fn parseSetCookie(raw_header: []const u8) ?Cookie {
     var iter = std.mem.splitScalar(u8, raw_header, ';');
     const first = iter.next() orelse return null;
-    const eq_idx = std.mem.indexOfScalar(u8, first, '=') orelse return null;
+    const kv = strings.cut(first, "=") orelse return null;
 
     var cookie = Cookie{
-        .name = std.mem.trim(u8, first[0..eq_idx], " \t"),
-        .value = std.mem.trim(u8, first[eq_idx + 1 ..], " \t"),
+        .name = strings.trim(kv.before, " \t"),
+        .value = strings.trim(kv.after, " \t"),
         .raw = raw_header,
     };
+    if (cookie.name.len == 0) return null;
     if (cookie.value.len >= 2 and
         cookie.value[0] == '"' and
         cookie.value[cookie.value.len - 1] == '"')
@@ -119,16 +121,16 @@ pub fn parseSetCookie(raw_header: []const u8) ?Cookie {
     }
 
     while (iter.next()) |part| {
-        const trimmed = std.mem.trim(u8, part, " \t");
+        const trimmed = strings.trim(part, " \t");
         if (trimmed.len == 0) continue;
 
         if (std.ascii.eqlIgnoreCase(trimmed, "secure")) {
             cookie.secure = true;
         } else if (std.ascii.eqlIgnoreCase(trimmed, "httponly")) {
             cookie.http_only = true;
-        } else if (std.mem.indexOfScalar(u8, trimmed, '=')) |eq| {
-            const attr_name = std.mem.trim(u8, trimmed[0..eq], " \t");
-            const attr_val = std.mem.trim(u8, trimmed[eq + 1 ..], " \t");
+        } else if (strings.cut(trimmed, "=")) |attr| {
+            const attr_name = strings.trim(attr.before, " \t");
+            const attr_val = strings.trim(attr.after, " \t");
 
             if (std.ascii.eqlIgnoreCase(attr_name, "path")) {
                 cookie.path = attr_val;
@@ -149,4 +151,9 @@ pub fn parseSetCookie(raw_header: []const u8) ?Cookie {
     }
 
     return cookie;
+}
+
+test "parseSetCookie rejects empty cookie name" {
+    try std.testing.expect(parseSetCookie("=value; Path=/") == null);
+    try std.testing.expect(parseSetCookie("   =value") == null);
 }

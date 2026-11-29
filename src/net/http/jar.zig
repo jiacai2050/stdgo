@@ -1,5 +1,6 @@
 //! HTTP Cookie Jar implementation conforming to Go's net/http CookieJar.
 const std = @import("std");
+const strings = @import("../../strings.zig");
 const Cookie = @import("cookie.zig").Cookie;
 const CookieIterator = @import("cookie.zig").CookieIterator;
 const parseSetCookie = @import("cookie.zig").parseSetCookie;
@@ -55,7 +56,7 @@ pub const CookieJar = struct {
     fn pathMatches(req_path: []const u8, cookie_path: []const u8) bool {
         if (cookie_path.len == 0 or std.mem.eql(u8, cookie_path, "/")) return true;
         if (std.mem.eql(u8, req_path, cookie_path)) return true;
-        if (std.mem.startsWith(u8, req_path, cookie_path)) {
+        if (strings.hasPrefix(req_path, cookie_path)) {
             if (cookie_path[cookie_path.len - 1] == '/') return true;
             if (req_path.len > cookie_path.len and req_path[cookie_path.len] == '/') return true;
         }
@@ -63,7 +64,7 @@ pub const CookieJar = struct {
     }
 
     fn normalizeDomain(raw_domain: []const u8) []const u8 {
-        return if (std.mem.startsWith(u8, raw_domain, ".")) raw_domain[1..] else raw_domain;
+        return strings.trimPrefix(raw_domain, ".");
     }
 
     /// Parses a `Set-Cookie` header value and stores or deletes the resulting cookie.
@@ -176,8 +177,8 @@ pub const CookieJar = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
 
-        const req_path = if (std.mem.indexOfScalar(u8, request_target, '?')) |q|
-            request_target[0..q]
+        const req_path = if (strings.cut(request_target, "?")) |parts|
+            parts.before
         else
             request_target;
 

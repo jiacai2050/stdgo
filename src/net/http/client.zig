@@ -1,6 +1,7 @@
 //! HTTP Client providing high-level Get, Post, PostForm, and Do APIs.
 const std = @import("std");
 const builtin = @import("builtin");
+const strings = @import("../../strings.zig");
 const Request = @import("request.zig").Request;
 const newRequest = @import("request.zig").newRequest;
 const newRequestWithReader = @import("request.zig").newRequestWithReader;
@@ -107,38 +108,38 @@ pub const Client = struct {
         target_scheme: []const u8,
         location: []const u8,
     ) ![]u8 {
-        if (std.mem.startsWith(u8, location, "http://") or
-            std.mem.startsWith(u8, location, "https://"))
+        if (std.ascii.startsWithIgnoreCase(location, "http://") or
+            std.ascii.startsWithIgnoreCase(location, "https://"))
         {
             return allocator.dupe(u8, location);
         }
-        if (std.mem.startsWith(u8, location, "//")) {
+        if (strings.hasPrefix(location, "//")) {
             return allocator.print("{s}:{s}", .{ target_scheme, location });
         }
 
-        const scheme_end = std.mem.indexOf(u8, current_url, "://");
+        const scheme_end = strings.index(current_url, "://");
         const host_start = if (scheme_end) |pos| pos + 3 else 0;
-        const auth_end_rel = std.mem.indexOfAny(u8, current_url[host_start..], "/?#");
+        const auth_end_rel = strings.indexAny(current_url[host_start..], "/?#");
         const host_root = if (auth_end_rel) |idx|
             current_url[0 .. host_start + idx]
         else
             current_url;
 
-        if (std.mem.startsWith(u8, location, "/")) {
+        if (strings.hasPrefix(location, "/")) {
             return allocator.print("{s}{s}", .{ host_root, location });
         }
 
-        const qf_idx = std.mem.indexOfAny(u8, current_url, "?#");
+        const qf_idx = strings.indexAny(current_url, "?#");
         const base_no_query = if (qf_idx) |idx| current_url[0..idx] else current_url;
 
-        if (std.mem.startsWith(u8, location, "?")) {
-            if (std.mem.indexOfScalar(u8, base_no_query[host_start..], '/') == null) {
+        if (strings.hasPrefix(location, "?")) {
+            if (!strings.contains(base_no_query[host_start..], "/")) {
                 return allocator.print("{s}/{s}", .{ base_no_query, location });
             }
             return allocator.print("{s}{s}", .{ base_no_query, location });
         }
 
-        if (std.mem.lastIndexOfScalar(u8, base_no_query[host_start..], '/')) |rel_slash| {
+        if (strings.lastIndex(base_no_query[host_start..], "/")) |rel_slash| {
             const dir_base = base_no_query[0 .. host_start + rel_slash + 1];
             return allocator.print("{s}{s}", .{ dir_base, location });
         }
@@ -218,7 +219,8 @@ pub const Client = struct {
                 try round_trip_req.header.add(entry.name, entry.value);
             }
 
-            // Inject cookies from jar and keep the formatted header alive with round_trip_req.
+            // Inject cookies from jar, merging with any existing request Cookie header
+            // and keeping the formatted header alive with round_trip_req.
             if (self.options.jar) |jar| {
                 if (try jar.formatCookieHeaderForRequest(
                     self.allocator,
@@ -226,11 +228,25 @@ pub const Client = struct {
                     target.request_target,
                     target.is_tls,
                 )) |cookie_header| {
-                    var cookie_appended = false;
-                    errdefer if (!cookie_appended) self.allocator.free(cookie_header);
-                    try round_trip_req.extra_strings.append(self.allocator, cookie_header);
-                    cookie_appended = true;
-                    try round_trip_req.header.set("Cookie", cookie_header);
+                    if (round_trip_req.header.get("Cookie")) |existing| {
+                        defer self.allocator.free(cookie_header);
+                        const merged = try std.fmt.allocPrint(
+                            self.allocator,
+                            "{s}; {s}",
+                            .{ existing, cookie_header },
+                        );
+                        var merged_appended = false;
+                        errdefer if (!merged_appended) self.allocator.free(merged);
+                        try round_trip_req.extra_strings.append(self.allocator, merged);
+                        merged_appended = true;
+                        try round_trip_req.header.set("Cookie", merged);
+                    } else {
+                        var cookie_appended = false;
+                        errdefer if (!cookie_appended) self.allocator.free(cookie_header);
+                        try round_trip_req.extra_strings.append(self.allocator, cookie_header);
+                        cookie_appended = true;
+                        try round_trip_req.header.set("Cookie", cookie_header);
+                    }
                 }
             }
 
@@ -268,6 +284,14 @@ pub const Client = struct {
             };
 
             if (is_redirect and self.options.max_redirects > 0) {
+                const location = resp.header.get("Location") orelse {
+                    try request_deadline.check(self.io);
+                    round_trip_req.deinit();
+                    self.allocator.destroy(round_trip_req);
+                    resp_handed_off = true;
+                    return resp;
+                };
+
                 try via.append(self.allocator, round_trip_req);
                 owned_by_via = true;
 
@@ -277,12 +301,6 @@ pub const Client = struct {
                 } else if (redirects_followed >= self.options.max_redirects) {
                     return error.TooManyRedirects;
                 }
-
-                const location = resp.header.get("Location") orelse {
-                    try request_deadline.check(self.io);
-                    resp_handed_off = true;
-                    return resp;
-                };
 
                 redirects_followed += 1;
 
@@ -319,9 +337,12 @@ pub const Client = struct {
                         }
                     },
                     .temporary_redirect, .permanent_redirect => {
-                        if (current_body == null) {
+                        if (current_body == null and current_body_reader != null) {
                             if (req.get_body) |get_b| {
-                                current_body_reader = try get_b(req.get_body_ctx.?);
+                                const ctx = req.get_body_ctx orelse return error.CannotRewindRequestBody;
+                                current_body_reader = try get_b(ctx);
+                            } else {
+                                return error.CannotRewindRequestBody;
                             }
                         }
                     },

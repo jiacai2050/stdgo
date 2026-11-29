@@ -1,10 +1,12 @@
 //! HTTP/HTTPS Transport executing round trips over TCP / TLS streams.
 const std = @import("std");
+const strings = @import("../../strings.zig");
 const Request = @import("request.zig").Request;
 const parseUrlTarget = @import("request.zig").parseUrlTarget;
 const Response = @import("response.zig").Response;
 const ResponseBodyReader = @import("response.zig").ResponseBodyReader;
 const parseResponseHead = @import("response_parser.zig").parseResponseHead;
+const isValidTokenChar = @import("header.zig").isValidTokenChar;
 const ConnPool = @import("pool.zig").ConnPool;
 const HttpConn = @import("conn.zig").HttpConn;
 const io_util = @import("../io_util.zig");
@@ -220,7 +222,7 @@ pub const Transport = struct {
         while (true) {
             try conn.checkDeadline();
             const buffered = reader.buffered();
-            if (std.mem.indexOf(u8, buffered, "\r\n\r\n")) |index| {
+            if (strings.index(buffered, "\r\n\r\n")) |index| {
                 const length = index + 4;
                 const header = try self.allocator.dupe(u8, buffered[0..length]);
                 reader.toss(length);
@@ -241,7 +243,7 @@ pub const Transport = struct {
         const value = req.header.get("Expect") orelse return false;
         var tokens = std.mem.splitScalar(u8, value, ',');
         while (tokens.next()) |token| {
-            const trimmed = std.mem.trim(u8, token, " \t");
+            const trimmed = strings.trim(token, " \t");
             if (std.ascii.eqlIgnoreCase(trimmed, "100-continue")) return true;
         }
         return false;
@@ -252,7 +254,7 @@ pub const Transport = struct {
             if (!std.ascii.eqlIgnoreCase(entry.name, name)) continue;
             var it = std.mem.splitScalar(u8, entry.value, ',');
             while (it.next()) |part| {
-                const trimmed = std.mem.trim(u8, part, " \t");
+                const trimmed = strings.trim(part, " \t");
                 if (std.ascii.eqlIgnoreCase(trimmed, token)) return true;
             }
         }
@@ -260,7 +262,7 @@ pub const Transport = struct {
     }
 
     fn writeHostPort(w: *std.Io.Writer, host: []const u8, port: u16) !void {
-        const is_ipv6 = std.mem.indexOfScalar(u8, host, ':') != null;
+        const is_ipv6 = strings.contains(host, ":");
         if (is_ipv6) try w.writeByte('[');
         try w.writeAll(host);
         if (is_ipv6) try w.writeByte(']');
@@ -270,7 +272,7 @@ pub const Transport = struct {
     }
 
     fn isConnectSuccessStatusLine(status_line: []const u8) bool {
-        if (!std.mem.startsWith(u8, status_line, "HTTP/1.")) return false;
+        if (!strings.hasPrefix(status_line, "HTTP/1.")) return false;
         var parts = std.mem.splitScalar(u8, status_line, ' ');
         _ = parts.next() orelse return false;
         const code = parts.next() orelse return false;
@@ -311,10 +313,10 @@ pub const Transport = struct {
         const proxy_head_bytes_max = read_buf.len;
         while (true) {
             const buffered = r.buffered();
-            if (std.mem.indexOf(u8, buffered, "\r\n\r\n")) |idx| {
+            if (strings.index(buffered, "\r\n\r\n")) |idx| {
                 const head = buffered[0..idx];
-                const first_line_end = std.mem.indexOf(u8, head, "\r\n") orelse head.len;
-                if (!isConnectSuccessStatusLine(head[0..first_line_end])) {
+                const first_line = if (strings.cut(head, "\r\n")) |p| p.before else head;
+                if (!isConnectSuccessStatusLine(first_line)) {
                     return error.ProxyConnectionRefused;
                 }
                 r.toss(idx + 4);
@@ -330,6 +332,18 @@ pub const Transport = struct {
         }
     }
 
+    fn validateRequestHeaders(req: *const Request) !void {
+        for (req.header.entries.items) |entry| {
+            if (entry.name.len == 0) return error.InvalidHeaderName;
+            for (entry.name) |c| {
+                if (!isValidTokenChar(c)) return error.InvalidHeaderName;
+            }
+            for (entry.value) |c| {
+                if (c == '\r' or c == '\n' or c == 0) return error.InvalidHeaderValue;
+            }
+        }
+    }
+
     fn writeRequestHead(
         conn: *HttpConn,
         req: *Request,
@@ -338,14 +352,17 @@ pub const Transport = struct {
         is_socks_proxy: bool,
         proxy_auth_header: ?[]const u8,
         options: TransportOptions,
+        request_gzip: bool,
     ) !void {
+        try validateRequestHeaders(req);
+
         var head_w = conn.writer();
         try head_w.writeAll(req.method.asString());
         try head_w.writeByte(' ');
         if (use_proxy and !target.is_tls and !is_socks_proxy) {
             // Forward proxy plain HTTP request uses absolute URI
-            const is_abs = std.mem.startsWith(u8, req.url, "http://") or
-                std.mem.startsWith(u8, req.url, "https://");
+            const is_abs = std.ascii.startsWithIgnoreCase(req.url, "http://") or
+                std.ascii.startsWithIgnoreCase(req.url, "https://");
             if (is_abs) {
                 try head_w.writeAll(req.url);
             } else {
@@ -353,7 +370,7 @@ pub const Transport = struct {
                 try head_w.writeAll(req.url);
             }
         } else {
-            if (!std.mem.startsWith(u8, target.request_target, "/")) {
+            if (!strings.hasPrefix(target.request_target, "/")) {
                 try head_w.writeByte('/');
             }
             try head_w.writeAll(target.request_target);
@@ -362,7 +379,7 @@ pub const Transport = struct {
 
         if (req.header.get("Host") == null) {
             try head_w.writeAll("Host: ");
-            const is_ipv6 = std.mem.indexOfScalar(u8, target.host, ':') != null;
+            const is_ipv6 = strings.contains(target.host, ":");
             if (is_ipv6) try head_w.writeByte('[');
             try head_w.writeAll(target.host);
             if (is_ipv6) try head_w.writeByte(']');
@@ -395,7 +412,7 @@ pub const Transport = struct {
         if (req.header.get("Accept") == null) {
             try head_w.writeAll("Accept: */*\r\n");
         }
-        if (!options.disable_compression and req.header.get("Accept-Encoding") == null) {
+        if (request_gzip) {
             try head_w.writeAll("Accept-Encoding: gzip\r\n");
         }
         if (req.header.get("Connection") == null) {
@@ -470,17 +487,29 @@ pub const Transport = struct {
         try self.pool.start(self.io);
 
         const target = try parseUrlTarget(req.url);
+        try validateRequestHeaders(req);
+        const requested_gzip = !self.options.disable_compression and
+            req.method != .head and
+            req.header.get("Accept-Encoding") == null and
+            req.header.get("Range") == null;
 
         var resolved_proxy_to_free: ?[]const u8 = null;
         defer if (resolved_proxy_to_free) |p| self.allocator.free(p);
 
         var effective_proxy_url: ?[]const u8 = self.options.proxy_url;
         if (effective_proxy_url == null and self.options.proxy_from_env) {
+            const is_ipv6_target = strings.contains(target.host, ":");
+            const host_with_port = if (is_ipv6_target)
+                try std.fmt.allocPrint(self.allocator, "[{s}]:{d}", .{ target.host, target.port })
+            else
+                try std.fmt.allocPrint(self.allocator, "{s}:{d}", .{ target.host, target.port });
+            defer self.allocator.free(host_with_port);
+
             if (self.options.env_lookup) |lookup| {
                 const env_res = try proxy_mod.proxyFromEnvWithLookup(
                     self.allocator,
                     target.scheme,
-                    target.host,
+                    host_with_port,
                     lookup,
                 );
                 if (env_res) |p| {
@@ -491,7 +520,7 @@ pub const Transport = struct {
                 const map_res = try proxy_mod.proxyFromEnvWithMap(
                     self.allocator,
                     target.scheme,
-                    target.host,
+                    host_with_port,
                     env_map,
                 );
                 if (map_res) |p| {
@@ -633,6 +662,7 @@ pub const Transport = struct {
                 is_socks_proxy,
                 proxy_auth_header,
                 self.options,
+                requested_gzip,
             );
             if (write_res) |_| {} else |raw_err| {
                 const err = conn.ioError(raw_err);
@@ -727,7 +757,7 @@ pub const Transport = struct {
                     while (remaining > 0) {
                         const to_read = @min(buf.len, remaining);
                         const n = try io_util.readBody(self.io, r, buf[0..to_read], deadline);
-                        if (n == 0) break;
+                        if (n == 0) return error.BodyTooShort;
                         try conn.writeAll(buf[0..n]);
                         remaining -= n;
                     }
@@ -816,7 +846,7 @@ pub const Transport = struct {
                     mode = .chunked;
                 }
             } else if (head.headers.get("Content-Length")) |cl| {
-                const trimmed_cl = std.mem.trim(u8, cl, " \t");
+                const trimmed_cl = strings.trim(cl, " \t");
                 content_length = std.fmt.parseInt(u64, trimmed_cl, 10) catch {
                     return error.InvalidContentLength;
                 };
@@ -827,7 +857,13 @@ pub const Transport = struct {
                 can_keep_alive = false;
             }
 
-            if (headerHasToken(&head.headers, "Connection", "close")) {
+            if (headerHasToken(&req.header, "Connection", "close") or
+                headerHasToken(&head.headers, "Connection", "close"))
+            {
+                can_keep_alive = false;
+            } else if (std.mem.eql(u8, head.proto, "HTTP/1.0") and
+                !headerHasToken(&head.headers, "Connection", "keep-alive"))
+            {
                 can_keep_alive = false;
             }
 
@@ -857,7 +893,7 @@ pub const Transport = struct {
                 .uncompressed = false,
             };
 
-            if (!self.options.disable_compression and !no_body_response) {
+            if (requested_gzip and !no_body_response) {
                 if (resp.header.get("Content-Encoding")) |enc| {
                     if (std.ascii.eqlIgnoreCase(enc, "gzip")) {
                         try resp.body.enableGzip(self.allocator);
@@ -887,4 +923,21 @@ test "Transport: CONNECT status line and header token parsing" {
     try testing.expect(Transport.headerHasToken(&h, "Transfer-Encoding", "chunked"));
     try testing.expect(Transport.headerHasToken(&h, "Connection", "close"));
     try testing.expect(!Transport.headerHasToken(&h, "Connection", "upgrade"));
+}
+
+test "Transport: rejects CRLF injection in URL and headers" {
+    const testing = std.testing;
+
+    try testing.expectError(error.InvalidUrl, parseUrlTarget("http://example.com/a\r\nEvil: 1"));
+    try testing.expectError(error.InvalidHost, parseUrlTarget("http:///path"));
+
+    var bad_val = Request.init(testing.allocator, .get, "http://example.com/");
+    defer bad_val.deinit();
+    try bad_val.setHeader("X-Test", "ok\r\nInjected: yes");
+    try testing.expectError(error.InvalidHeaderValue, Transport.validateRequestHeaders(&bad_val));
+
+    var bad_name = Request.init(testing.allocator, .get, "http://example.com/");
+    defer bad_name.deinit();
+    try bad_name.setHeader("Bad Name", "val");
+    try testing.expectError(error.InvalidHeaderName, Transport.validateRequestHeaders(&bad_name));
 }

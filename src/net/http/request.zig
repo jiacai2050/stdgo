@@ -1,5 +1,6 @@
 //! HTTP Request representation conforming to Go's net/http Request.
 const std = @import("std");
+const strings = @import("../../strings.zig");
 const Method = @import("method.zig").Method;
 const Header = @import("header.zig").Header;
 const io = @import("../../io.zig");
@@ -18,32 +19,37 @@ pub const ParsedTarget = struct {
 /// - `socks5://`: Standard SOCKS5 proxy protocol (historically local DNS).
 /// - `socks5h://`: SOCKS5 proxy with remote Host DNS resolution (prevents DNS leaks).
 pub fn parseUrlTarget(raw_url: []const u8) !ParsedTarget {
+    if (raw_url.len == 0) return error.InvalidUrl;
+    for (raw_url) |c| {
+        if (c == '\r' or c == '\n' or c == 0) return error.InvalidUrl;
+    }
+
     var rest = raw_url;
     var is_tls = false;
     var port: u16 = 80;
     var scheme: []const u8 = "http";
 
-    if (std.mem.startsWith(u8, rest, "http://")) {
+    if (std.ascii.startsWithIgnoreCase(rest, "http://")) {
         rest = rest[7..];
         is_tls = false;
         port = 80;
         scheme = "http";
-    } else if (std.mem.startsWith(u8, rest, "https://")) {
+    } else if (std.ascii.startsWithIgnoreCase(rest, "https://")) {
         rest = rest[8..];
         is_tls = true;
         port = 443;
         scheme = "https";
-    } else if (std.mem.startsWith(u8, rest, "socks5://")) {
+    } else if (std.ascii.startsWithIgnoreCase(rest, "socks5://")) {
         rest = rest[9..];
         is_tls = false;
         port = 1080;
         scheme = "socks5";
-    } else if (std.mem.startsWith(u8, rest, "socks5h://")) {
+    } else if (std.ascii.startsWithIgnoreCase(rest, "socks5h://")) {
         rest = rest[10..];
         is_tls = false;
         port = 1080;
         scheme = "socks5h";
-    } else if (std.mem.indexOf(u8, rest, "://") != null) {
+    } else if (strings.contains(rest, "://")) {
         return error.UnsupportedScheme;
     } else {
         // Default to http:// when scheme is omitted (like curl)
@@ -53,31 +59,33 @@ pub fn parseUrlTarget(raw_url: []const u8) !ParsedTarget {
     }
 
     // Strip any #fragment before parsing authority and request target.
-    if (std.mem.indexOfScalar(u8, rest, '#')) |hash_idx| {
-        rest = rest[0..hash_idx];
+    if (strings.cut(rest, "#")) |parts| {
+        rest = parts.before;
     }
 
-    const delim_idx = std.mem.indexOfAny(u8, rest, "/?");
+    const delim_idx = strings.indexAny(rest, "/?");
     const authority = if (delim_idx) |idx| rest[0..idx] else rest;
     const req_target = if (delim_idx) |idx| rest[idx..] else "/";
 
     var host: []const u8 = authority;
 
-    if (std.mem.startsWith(u8, authority, "[")) {
-        const rb = std.mem.indexOfScalar(u8, authority, ']') orelse return error.InvalidHost;
-        host = authority[1..rb];
-        if (rb + 1 < authority.len) {
-            if (authority[rb + 1] != ':') return error.InvalidPort;
-            port = std.fmt.parseInt(u16, authority[rb + 2 ..], 10) catch {
+    if (strings.cutPrefix(authority, "[")) |after_lb| {
+        const parts = strings.cut(after_lb, "]") orelse return error.InvalidHost;
+        host = parts.before;
+        if (parts.after.len > 0) {
+            const port_str = strings.cutPrefix(parts.after, ":") orelse return error.InvalidPort;
+            port = std.fmt.parseInt(u16, port_str, 10) catch {
                 return error.InvalidPort;
             };
         }
-    } else if (std.mem.lastIndexOfScalar(u8, authority, ':')) |colon_idx| {
+    } else if (strings.lastIndex(authority, ":")) |colon_idx| {
         host = authority[0..colon_idx];
         port = std.fmt.parseInt(u16, authority[colon_idx + 1 ..], 10) catch {
             return error.InvalidPort;
         };
     }
+
+    if (host.len == 0) return error.InvalidHost;
 
     return .{
         .scheme = scheme,
@@ -173,19 +181,19 @@ pub const Request = struct {
     /// Authorization header, if the request uses HTTP Basic Authentication.
     pub fn basicAuth(self: *const Request, allocator: std.mem.Allocator) !?BasicAuth {
         const auth = self.header.get("Authorization") orelse return null;
-        if (!std.mem.startsWith(u8, auth, "Basic ")) return null;
+        if (!std.ascii.startsWithIgnoreCase(auth, "Basic ")) return null;
 
-        const b64 = std.mem.trim(u8, auth[6..], " \t");
+        const b64 = strings.trim(auth[6..], " \t");
         const dec_size = try std.base64.standard.Decoder.calcSizeForSlice(b64);
         const decoded = try allocator.alloc(u8, dec_size);
         defer allocator.free(decoded);
 
         try std.base64.standard.Decoder.decode(decoded, b64);
 
-        const colon_idx = std.mem.indexOfScalar(u8, decoded, ':') orelse return null;
-        const u = try allocator.dupe(u8, decoded[0..colon_idx]);
+        const creds = strings.cut(decoded, ":") orelse return null;
+        const u = try allocator.dupe(u8, creds.before);
         errdefer allocator.free(u);
-        const p = try allocator.dupe(u8, decoded[colon_idx + 1 ..]);
+        const p = try allocator.dupe(u8, creds.after);
         errdefer allocator.free(p);
 
         return BasicAuth{
