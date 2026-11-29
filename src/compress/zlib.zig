@@ -4,14 +4,15 @@
 
 const std = @import("std");
 const flate = std.compress.flate;
+const flate_mod = @import("flate.zig");
 const io = @import("../io.zig");
 const Allocator = std.mem.Allocator;
 
-pub const NoCompression: i32 = 0;
-pub const BestSpeed: i32 = 1;
-pub const BestCompression: i32 = 9;
-pub const DefaultCompression: i32 = -1;
-pub const HuffmanOnly: i32 = -2;
+pub const NoCompression: i32 = flate_mod.NoCompression;
+pub const BestSpeed: i32 = flate_mod.BestSpeed;
+pub const BestCompression: i32 = flate_mod.BestCompression;
+pub const DefaultCompression: i32 = flate_mod.DefaultCompression;
+pub const HuffmanOnly: i32 = flate_mod.HuffmanOnly;
 
 pub const Error = error{
     BadHeader,

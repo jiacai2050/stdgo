@@ -104,7 +104,7 @@ pub fn main(init: std.process.Init) !void {
     var sa_index = try index.suffixarray.new(gpa, corpus);
     defer sa_index.deinit();
 
-    const the_matches = try sa_index.findAllIndex("the", gpa);
+    const the_matches = try sa_index.findAllIndex(gpa, "the");
     defer gpa.free(the_matches);
 
     std.debug.print("   Found {d} occurrences of 'the' at offsets: ", .{the_matches.len});

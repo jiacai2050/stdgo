@@ -325,6 +325,14 @@ pub fn readDir(allocator: Allocator, io: Io, path: []const u8) ![]DirEntry {
     return slice;
 }
 
+/// Frees the slice and entry names returned by `readDir`.
+pub fn freeDirEntries(allocator: Allocator, entries: []DirEntry) void {
+    for (entries) |e| {
+        allocator.free(e.name);
+    }
+    allocator.free(entries);
+}
+
 /// Stdin returns a File connected to standard input.
 pub fn stdin(io: Io) File {
     return File.init(StdFile.stdin(), io, "/dev/stdin");

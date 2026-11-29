@@ -184,10 +184,6 @@ pub const Buffer = struct {
         return p.len;
     }
 
-    pub fn writeString(self: *Buffer, s: []const u8) Allocator.Error!usize {
-        return self.write(s);
-    }
-
     pub fn writeByte(self: *Buffer, c: u8) Allocator.Error!void {
         const arr = [1]u8{c};
         _ = try self.write(&arr);
@@ -228,6 +224,8 @@ pub const Buffer = struct {
         self.off -= 1;
     }
 
+    /// Returns a read-only `std.Io.Reader` snapshot over the unread bytes currently in the buffer.
+    /// Note: unlike `read()`/`readByte()`, reading through this snapshot does not advance `self.off`.
     pub fn reader(self: *const Buffer) std.Io.Reader {
         return std.Io.Reader.fixed(self.bytes());
     }
@@ -311,7 +309,7 @@ test "bytes.Buffer basic write and read" {
     defer b.deinit();
 
     _ = try b.write("hello ");
-    _ = try b.writeString("world");
+    _ = try b.write("world");
 
     try testing.expectEqualStrings("hello world", b.string());
     try testing.expectEqual(@as(usize, 11), b.len());

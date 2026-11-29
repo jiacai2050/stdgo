@@ -30,7 +30,7 @@ pub const Builder = struct {
 
     /// Appends the contents of `s` to the Builder's buffer and returns `s.len`.
     pub fn writeString(self: *Builder, s: []const u8) Allocator.Error!usize {
-        return self.buf.writeString(s);
+        return self.buf.write(s);
     }
 
     /// Appends a single byte `c` to the Builder's buffer.

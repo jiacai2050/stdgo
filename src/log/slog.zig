@@ -21,30 +21,30 @@ pub const Level = enum(i32) {
 
 /// Value holds a dynamic value for an Attr.
 pub const Value = union(enum) {
-    String: []const u8,
-    Int64: i64,
-    Uint64: u64,
-    Float64: f64,
-    Bool: bool,
+    str: []const u8,
+    int64: i64,
+    uint64: u64,
+    float64: f64,
+    bool_val: bool,
 
     pub fn string(s: []const u8) Value {
-        return .{ .String = s };
+        return .{ .str = s };
     }
 
     pub fn int(i: i64) Value {
-        return .{ .Int64 = i };
+        return .{ .int64 = i };
     }
 
     pub fn uint(u: u64) Value {
-        return .{ .Uint64 = u };
+        return .{ .uint64 = u };
     }
 
     pub fn float(f: f64) Value {
-        return .{ .Float64 = f };
+        return .{ .float64 = f };
     }
 
     pub fn boolean(b: bool) Value {
-        return .{ .Bool = b };
+        return .{ .bool_val = b };
     }
 };
 
@@ -162,17 +162,17 @@ pub const TextHandler = struct {
         }
         try self.w.writeAll("=");
         switch (attr.value) {
-            .String => |s| {
+            .str => |s| {
                 if (needsTextQuoting(s)) {
                     try writeQuotedText(self.w, s);
                 } else {
                     try self.w.writeAll(s);
                 }
             },
-            .Int64 => |i| try self.w.print("{d}", .{i}),
-            .Uint64 => |u| try self.w.print("{d}", .{u}),
-            .Float64 => |f| try self.w.print("{d}", .{f}),
-            .Bool => |b| try self.w.writeAll(if (b) "true" else "false"),
+            .int64 => |i| try self.w.print("{d}", .{i}),
+            .uint64 => |u| try self.w.print("{d}", .{u}),
+            .float64 => |f| try self.w.print("{d}", .{f}),
+            .bool_val => |b| try self.w.writeAll(if (b) "true" else "false"),
         }
     }
 
@@ -257,15 +257,15 @@ pub const JSONHandler = struct {
         try self.w.writeAll("\":");
 
         switch (attr.value) {
-            .String => |s| {
+            .str => |s| {
                 try self.w.writeAll("\"");
                 try self.writeEscaped(s);
                 try self.w.writeAll("\"");
             },
-            .Int64 => |i| try self.w.print("{d}", .{i}),
-            .Uint64 => |u| try self.w.print("{d}", .{u}),
-            .Float64 => |f| try self.w.print("{d}", .{f}),
-            .Bool => |b| try self.w.writeAll(if (b) "true" else "false"),
+            .int64 => |i| try self.w.print("{d}", .{i}),
+            .uint64 => |u| try self.w.print("{d}", .{u}),
+            .float64 => |f| try self.w.print("{d}", .{f}),
+            .bool_val => |b| try self.w.writeAll(if (b) "true" else "false"),
         }
     }
 

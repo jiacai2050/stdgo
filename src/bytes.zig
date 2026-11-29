@@ -1,4 +1,5 @@
 const std = @import("std");
+const utf8 = @import("unicode/utf8.zig");
 
 pub const Buffer = @import("bytes/buffer.zig").Buffer;
 pub const Reader = @import("bytes/reader.zig").Reader;
@@ -46,9 +47,11 @@ pub fn contains(b: []const u8, subslice: []const u8) bool {
 }
 
 /// Count counts the number of non-overlapping instances of sep in s.
+/// If sep is an empty slice, count returns 1 + the number of UTF-8-encoded code points in s
+/// (matching Go's bytes.Count).
 pub fn count(s: []const u8, sep: []const u8) usize {
     if (sep.len == 0) {
-        return s.len + 1;
+        return 1 + utf8.runeCount(s);
     }
     if (sep.len > s.len) {
         return 0;

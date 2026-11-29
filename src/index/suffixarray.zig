@@ -52,7 +52,7 @@ pub const Index = struct {
     /// appears in data.
     /// If n < 0, all occurrences are returned. If n >= 0, at most n occurrences are returned.
     /// The returned offsets are sorted in ascending order.
-    pub fn lookup(self: *const Index, s: []const u8, n: isize, allocator: Allocator) ![]usize {
+    pub fn lookup(self: *const Index, allocator: Allocator, s: []const u8, n: isize) ![]usize {
         if (s.len == 0 or self.data.len == 0) return try allocator.alloc(usize, 0);
 
         // Find lower bound: first index where suffix >= s
@@ -114,8 +114,8 @@ pub const Index = struct {
     }
 
     /// FindAllIndex finds all occurrence indices of pattern in data.
-    pub fn findAllIndex(self: *const Index, pattern: []const u8, allocator: Allocator) ![]usize {
-        return self.lookup(pattern, -1, allocator);
+    pub fn findAllIndex(self: *const Index, allocator: Allocator, pattern: []const u8) ![]usize {
+        return self.lookup(allocator, pattern, -1);
     }
 };
 
@@ -132,7 +132,7 @@ test "index/suffixarray: create, lookup, and findAllIndex" {
     defer idx.deinit();
 
     // 1. Search for "banana" (appears at index 0 and index 22)
-    const matches = try idx.lookup("banana", -1, testing.allocator);
+    const matches = try idx.lookup(testing.allocator, "banana", -1);
     defer testing.allocator.free(matches);
 
     try testing.expectEqual(@as(usize, 2), matches.len);
@@ -140,7 +140,7 @@ test "index/suffixarray: create, lookup, and findAllIndex" {
     try testing.expectEqual(@as(usize, 22), matches[1]);
 
     // 2. Search for "ana" (appears in banana: 1, 3; panama: 1; bandana: 16; banana: 23, 25)
-    const ana_matches = try idx.findAllIndex("ana", testing.allocator);
+    const ana_matches = try idx.findAllIndex(testing.allocator, "ana");
     defer testing.allocator.free(ana_matches);
 
     try testing.expectEqual(@as(usize, 6), ana_matches.len);
@@ -152,12 +152,12 @@ test "index/suffixarray: create, lookup, and findAllIndex" {
     try testing.expectEqual(@as(usize, 25), ana_matches[5]); // banan-a
 
     // 3. Limit search count n = 1
-    const one_match = try idx.lookup("banana", 1, testing.allocator);
+    const one_match = try idx.lookup(testing.allocator, "banana", 1);
     defer testing.allocator.free(one_match);
     try testing.expectEqual(@as(usize, 1), one_match.len);
 
     // 4. Non-existent substring
-    const none_matches = try idx.lookup("orange", -1, testing.allocator);
+    const none_matches = try idx.lookup(testing.allocator, "orange", -1);
     defer testing.allocator.free(none_matches);
     try testing.expectEqual(@as(usize, 0), none_matches.len);
 }

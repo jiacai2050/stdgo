@@ -271,19 +271,34 @@ pub fn formatInt(allocator: Allocator, v: i64, base: u8) ![]u8 {
 
 /// ParseFloat converts the string s to a floating-point number
 /// with the precision specified by bit_size: 32 for float32, or 64 for float64.
+/// Matches Go's strconv.ParseFloat semantics for NaN/Inf/Infinity and RangeError on overflow.
 pub fn parseFloat(s: []const u8, bit_size: u8) error{ SyntaxError, RangeError }!f64 {
-    _ = bit_size;
     if (s.len == 0) return error.SyntaxError;
 
-    if (mem.eql(u8, s, "NaN") or mem.eql(u8, s, "nan")) return std.math.nan(f64);
-    if (mem.eql(u8, s, "+Inf") or mem.eql(u8, s, "Inf") or
-        mem.eql(u8, s, "+inf") or mem.eql(u8, s, "inf"))
+    // Special values (case-insensitive, matching Go's strconv.special)
+    if (std.ascii.eqlIgnoreCase(s, "nan")) return std.math.nan(f64);
+    if (std.ascii.eqlIgnoreCase(s, "inf") or
+        std.ascii.eqlIgnoreCase(s, "+inf") or
+        std.ascii.eqlIgnoreCase(s, "infinity") or
+        std.ascii.eqlIgnoreCase(s, "+infinity"))
     {
         return std.math.inf(f64);
     }
-    if (mem.eql(u8, s, "-Inf") or mem.eql(u8, s, "-inf")) return -std.math.inf(f64);
+    if (std.ascii.eqlIgnoreCase(s, "-inf") or std.ascii.eqlIgnoreCase(s, "-infinity")) {
+        return -std.math.inf(f64);
+    }
 
-    return std.fmt.parseFloat(f64, s) catch return error.SyntaxError;
+    if (bit_size == 32) {
+        const val32 = std.fmt.parseFloat(f32, s) catch return error.SyntaxError;
+        if (std.math.isInf(val32)) return error.RangeError;
+        return @as(f64, val32);
+    } else if (bit_size == 64) {
+        const val64 = std.fmt.parseFloat(f64, s) catch return error.SyntaxError;
+        if (std.math.isInf(val64)) return error.RangeError;
+        return val64;
+    } else {
+        return error.SyntaxError;
+    }
 }
 
 /// FormatFloat converts the floating-point number f to a string,
@@ -517,6 +532,11 @@ test "strconv parseFloat and formatFloat" {
 
     const f = try parseFloat("3.14159", 64);
     try testing.expectApproxEqAbs(@as(f64, 3.14159), f, 0.00001);
+    try testing.expect(std.math.isNan(try parseFloat("nAn", 64)));
+    try testing.expect(std.math.isPositiveInf(try parseFloat("+Infinity", 64)));
+    try testing.expect(std.math.isNegativeInf(try parseFloat("-infinity", 32)));
+    try testing.expectError(error.RangeError, parseFloat("1e999", 64));
+    try testing.expectError(error.RangeError, parseFloat("1e40", 32));
 
     try testing.expect(std.math.isNan(try parseFloat("NaN", 64)));
     try testing.expect(std.math.isPositiveInf(try parseFloat("+Inf", 64)));

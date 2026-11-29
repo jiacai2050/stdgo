@@ -19,6 +19,7 @@ pub const remove = file.remove;
 pub const removeAll = file.removeAll;
 pub const stat = file.stat;
 pub const readDir = file.readDir;
+pub const freeDirEntries = file.freeDirEntries;
 pub const rename = file.rename;
 pub const truncate = file.truncate;
 pub const symlink = file.symlink;
