@@ -3,16 +3,19 @@
 
 const std = @import("std");
 
+/// A Unicode code point (equivalent to Go's built-in `rune` type).
+pub const Rune = u21;
+
 /// Numbers fundamental to the encoding.
-pub const RuneError: u21 = 0xFFFD; // the "error" Rune or "Unicode replacement character"
+pub const RuneError: Rune = 0xFFFD; // the "error" Rune or "Unicode replacement character"
 // Characters below RuneSelf are represented as themselves in a single byte
 pub const RuneSelf: u8 = 0x80;
-pub const MaxRune: u21 = 0x10FFFF; // maximum valid Unicode code point
+pub const MaxRune: Rune = 0x10FFFF; // maximum valid Unicode code point
 pub const UTFMax: usize = 4; // maximum number of bytes of a UTF-8 encoded Unicode character
 
 /// Code points in the surrogate range are not valid Unicode code points.
-pub const surrogate_min: u21 = 0xD800;
-pub const surrogate_max: u21 = 0xDFFF;
+pub const surrogate_min: Rune = 0xD800;
+pub const surrogate_max: Rune = 0xDFFF;
 
 const t1: u8 = 0b00000000;
 const tx: u8 = 0b10000000;
@@ -32,7 +35,7 @@ const rune3_max: u21 = (1 << 16) - 1;
 
 /// Decoded represents the rune and number of bytes decoded.
 pub const Decoded = struct {
-    rune: u21,
+    rune: Rune,
     size: usize,
 };
 
@@ -154,7 +157,7 @@ pub fn decodeLastRuneInString(s: []const u8) Decoded {
 
 /// runeLen returns the number of bytes in the UTF-8 encoding of the rune.
 /// It returns null if the rune is not a valid value to encode in UTF-8.
-pub fn runeLen(r: u21) ?usize {
+pub fn runeLen(r: Rune) ?usize {
     if (r < 0 or r > MaxRune) return null;
     if (r >= surrogate_min and r <= surrogate_max) return null;
 
@@ -167,7 +170,7 @@ pub fn runeLen(r: u21) ?usize {
 /// encodeRune writes into p (which must be large enough, at least UTFMax bytes)
 /// the UTF-8 encoding of the rune. It returns the number of bytes written.
 /// If the rune is out of range, it writes the encoding of RuneError.
-pub fn encodeRune(p: []u8, r_in: u21) usize {
+pub fn encodeRune(p: []u8, r_in: Rune) usize {
     var r = r_in;
     if (r > MaxRune or (r >= surrogate_min and r <= surrogate_max)) {
         r = RuneError;
@@ -217,7 +220,7 @@ pub fn runeCountInString(s: []const u8) usize {
 }
 
 /// validRune reports whether r can be legally encoded as UTF-8.
-pub fn validRune(r: u21) bool {
+pub fn validRune(r: Rune) bool {
     if (r > MaxRune) return false;
     if (r >= surrogate_min and r <= surrogate_max) return false;
     return true;

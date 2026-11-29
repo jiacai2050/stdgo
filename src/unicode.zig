@@ -5,6 +5,9 @@ pub const utf8 = @import("unicode/utf8.zig");
 pub const utf16 = @import("unicode/utf16.zig");
 pub const letter = @import("unicode/letter.zig");
 
+/// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
+pub const Rune = utf8.Rune;
+
 // Constants
 pub const MaxRune = letter.MaxRune;
 pub const ReplacementChar = letter.ReplacementChar;

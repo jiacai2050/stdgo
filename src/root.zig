@@ -28,6 +28,8 @@ pub const strconv = @import("strconv.zig");
 pub const database = @import("database.zig");
 pub const bufio = @import("bufio.zig");
 pub const unicode = @import("unicode.zig");
+/// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
+pub const Rune = unicode.Rune;
 pub const expvar = @import("expvar.zig");
 pub const index = @import("index.zig");
 pub const testing_pkg = @import("testing.zig");

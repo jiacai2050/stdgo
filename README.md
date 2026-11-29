@@ -19,10 +19,11 @@ Bring Go standard library ergonomics, unified streaming abstractions (`io.Reader
 Add `stdgo` to your project using `zig fetch`:
 
 ```bash
-# Latest version
-zig fetch --save git+https://github.com/jiacai2050/stdgo.git
-# Tagged version
+# Specific release (recommended)
 zig fetch --save git+https://github.com/jiacai2050/stdgo.git#v0.1.0
+
+# Latest development version (main)
+zig fetch --save git+https://github.com/jiacai2050/stdgo.git
 ```
 
 In your `build.zig`:
