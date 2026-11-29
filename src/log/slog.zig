@@ -19,11 +19,6 @@ pub const Level = enum(i32) {
     }
 };
 
-pub const LevelDebug = Level.Debug;
-pub const LevelInfo = Level.Info;
-pub const LevelWarn = Level.Warn;
-pub const LevelError = Level.Error;
-
 /// Value holds a dynamic value for an Attr.
 pub const Value = union(enum) {
     String: []const u8,

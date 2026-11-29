@@ -11,7 +11,7 @@ pub const sqlite = if (build_options.have_sqlite) @import("sql/sqlite.zig") else
 const Allocator = std.mem.Allocator;
 const Deadline = @import("../io/deadline.zig").Deadline;
 const time_pkg = @import("../time/time.zig");
-pub const Time = time_pkg.Time;
+const Time = time_pkg.Time;
 
 pub const Value = driver.Value;
 pub const Result = driver.Result;

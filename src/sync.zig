@@ -1,10 +1,10 @@
-pub const waitgroup = @import("sync/waitgroup.zig");
-pub const once = @import("sync/once.zig");
-pub const mutex = @import("sync/mutex.zig");
-pub const pool = @import("sync/pool.zig");
-pub const errgroup = @import("sync/errgroup.zig");
-pub const semaphore = @import("sync/semaphore.zig");
-pub const singleflight = @import("sync/singleflight.zig");
+const waitgroup = @import("sync/waitgroup.zig");
+const once = @import("sync/once.zig");
+const mutex = @import("sync/mutex.zig");
+const pool = @import("sync/pool.zig");
+const errgroup = @import("sync/errgroup.zig");
+const semaphore = @import("sync/semaphore.zig");
+const singleflight = @import("sync/singleflight.zig");
 
 pub const WaitGroup = waitgroup.WaitGroup;
 pub const Once = once.Once;
@@ -16,4 +16,11 @@ pub const SingleFlight = singleflight.Group;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = waitgroup;
+    _ = once;
+    _ = mutex;
+    _ = pool;
+    _ = errgroup;
+    _ = semaphore;
+    _ = singleflight;
 }

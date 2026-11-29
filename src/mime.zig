@@ -1,5 +1,5 @@
 pub const multipart = @import("mime/multipart.zig");
-pub const mediatype = @import("mime/mediatype.zig");
+const mediatype = @import("mime/mediatype.zig");
 pub const quotedprintable = @import("mime/quotedprintable.zig");
 
 pub const parseMediaType = mediatype.parseMediaType;
@@ -10,4 +10,5 @@ pub const MediaType = mediatype.MediaType;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = mediatype;
 }

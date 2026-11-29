@@ -15,7 +15,6 @@ pub const Koopman: u32 = 0xeb31d82e;
 
 /// The size of a CRC-32 checksum in bytes.
 pub const Size: usize = 4;
-pub const size = Size;
 
 /// Table is a 256-word lookup table for polynomial division.
 pub const Table = [256]u32;

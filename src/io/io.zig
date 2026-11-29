@@ -96,12 +96,6 @@ pub fn copy(dst: *Writer, src: *Reader) anyerror!u64 {
     return total;
 }
 
-/// copyBuffer is identical to copy.
-pub fn copyBuffer(dst: *Writer, src: *Reader, buf: ?[]u8) anyerror!u64 {
-    _ = buf;
-    return copy(dst, src);
-}
-
 /// copyN copies n bytes (or until an error) from src to dst.
 pub fn copyN(dst: *Writer, src: *Reader, n: i64) anyerror!u64 {
     if (n <= 0) return 0;

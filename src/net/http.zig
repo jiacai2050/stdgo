@@ -1,58 +1,50 @@
 //! Go net/http implementation for Zig.
 const std = @import("std");
 
-pub const status = @import("http/status.zig");
+const status = @import("http/status.zig");
 pub const Status = status.Status;
-pub const StatusOK = status.StatusOK;
-pub const StatusNotFound = status.StatusNotFound;
-pub const StatusBadRequest = status.StatusBadRequest;
-pub const StatusInternalServerError = status.StatusInternalServerError;
 
-pub const method = @import("http/method.zig");
+const method = @import("http/method.zig");
 pub const Method = method.Method;
-pub const MethodGet = method.MethodGet;
-pub const MethodPost = method.MethodPost;
-pub const MethodHead = method.MethodHead;
-pub const MethodPut = method.MethodPut;
-pub const MethodDelete = method.MethodDelete;
 
-pub const header = @import("http/header.zig");
+const header = @import("http/header.zig");
 pub const Header = header.Header;
 
-pub const cookie = @import("http/cookie.zig");
+const cookie = @import("http/cookie.zig");
 pub const Cookie = cookie.Cookie;
 pub const CookieIterator = cookie.CookieIterator;
 pub const parseSetCookie = cookie.parseSetCookie;
 
-pub const jar = @import("http/jar.zig");
+const jar = @import("http/jar.zig");
 pub const CookieJar = jar.CookieJar;
 
-pub const proxy = @import("http/proxy.zig");
+const proxy = @import("http/proxy.zig");
 pub const socks5 = @import("http/socks5.zig");
-pub const proxyFromEnvironment = proxy.proxyFromEnvironment;
 pub const proxyFromEnvWithMap = proxy.proxyFromEnvWithMap;
 pub const proxyFromEnvWithLookup = proxy.proxyFromEnvWithLookup;
 pub const isNoProxy = proxy.isNoProxy;
+pub const ProxyDetails = proxy.ProxyDetails;
+pub const parseProxyDetails = proxy.parseProxyDetails;
 
-pub const request = @import("http/request.zig");
+const request = @import("http/request.zig");
 pub const Request = request.Request;
 pub const newRequest = request.newRequest;
 pub const newRequestWithReader = request.newRequestWithReader;
 pub const parseUrlTarget = request.parseUrlTarget;
 
-pub const response = @import("http/response.zig");
+const response = @import("http/response.zig");
 pub const Response = response.Response;
 pub const ResponseBodyReader = response.ResponseBodyReader;
 
-pub const transport = @import("http/transport.zig");
+const transport = @import("http/transport.zig");
 pub const Transport = transport.Transport;
 pub const TransportOptions = transport.TransportOptions;
 pub const RoundTripper = transport.RoundTripper;
 
-pub const pool = @import("http/pool.zig");
+const pool = @import("http/pool.zig");
 pub const ConnPool = pool.ConnPool;
 
-pub const client = @import("http/client.zig");
+const client = @import("http/client.zig");
 pub const Client = client.Client;
 pub const ClientOptions = client.ClientOptions;
 pub const get = client.get;
@@ -65,14 +57,18 @@ pub const postForm = client.postForm;
 
 test {
     std.testing.refAllDecls(@This());
-    _ = @import("http/status.zig");
-    _ = @import("http/method.zig");
-    _ = @import("http/header.zig");
-    _ = @import("http/cookie.zig");
-    _ = @import("http/jar.zig");
-    _ = @import("http/request.zig");
+    _ = status;
+    _ = method;
+    _ = header;
+    _ = cookie;
+    _ = jar;
+    _ = proxy;
+    _ = request;
+    _ = response;
+    _ = transport;
+    _ = pool;
+    _ = client;
     _ = @import("http/response_parser.zig");
-    _ = @import("http/pool.zig");
     _ = @import("http/conn.zig");
 }
 

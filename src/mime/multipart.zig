@@ -90,7 +90,7 @@ pub const Header = struct {
 };
 
 /// Extract parameter (e.g., name="..." or filename="...") from a header value.
-pub fn extractHeaderParam(header_val: []const u8, param_name: []const u8) ?[]const u8 {
+fn extractHeaderParam(header_val: []const u8, param_name: []const u8) ?[]const u8 {
     var iter = std.mem.splitScalar(u8, header_val, ';');
     while (iter.next()) |raw_part| {
         const part = std.mem.trim(u8, raw_part, " \t");

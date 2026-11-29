@@ -23,7 +23,7 @@ pub const StructuralError = error{
     HuffmanLengthOutOfRange,
 };
 
-pub const BitReader = struct {
+const BitReader = struct {
     r: *std.Io.Reader,
     buf: u64 = 0,
     bits: u8 = 0,
@@ -227,7 +227,7 @@ const MoveToFront = struct {
     }
 };
 
-pub const crc_table: [256]u32 = blk: {
+const crc_table: [256]u32 = blk: {
     @setEvalBranchQuota(100000);
     var t: [256]u32 = undefined;
     for (0..256) |i| {
@@ -244,7 +244,7 @@ pub const crc_table: [256]u32 = blk: {
     break :blk t;
 };
 
-pub fn updateCRC(val: u32, buf: []const u8) u32 {
+fn updateCRC(val: u32, buf: []const u8) u32 {
     var crc = ~val;
     for (buf) |b| {
         crc = crc_table[@as(u8, @truncate(crc >> 24)) ^ b] ^ (crc << 8);

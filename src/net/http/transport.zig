@@ -498,16 +498,6 @@ pub const Transport = struct {
                     resolved_proxy_to_free = p;
                     effective_proxy_url = p;
                 }
-            } else {
-                const sys_res = try proxy_mod.proxyFromEnvironment(
-                    self.allocator,
-                    target.scheme,
-                    target.host,
-                );
-                if (sys_res) |p| {
-                    resolved_proxy_to_free = p;
-                    effective_proxy_url = p;
-                }
             }
         }
         const use_proxy = effective_proxy_url != null;

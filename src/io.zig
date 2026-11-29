@@ -1,4 +1,4 @@
-pub const io = @import("io/io.zig");
+const io = @import("io/io.zig");
 pub const fs = @import("io/fs.zig");
 
 pub const Reader = io.Reader;
@@ -11,15 +11,20 @@ pub const Error = io.Error;
 pub const readAtLeast = io.readAtLeast;
 pub const readFull = io.readFull;
 pub const copy = io.copy;
-pub const copyBuffer = io.copyBuffer;
 pub const copyN = io.copyN;
 pub const LimitReader = io.LimitReader;
 pub const TeeReader = io.TeeReader;
 
-pub const deadline = @import("io/deadline.zig");
+const deadline = @import("io/deadline.zig");
 pub const Deadline = deadline.Deadline;
 pub const CancelSource = @import("io/cancel.zig").CancelSource;
 pub const CancelToken = @import("io/cancel.zig").CancelToken;
+
+test {
+    _ = io;
+    _ = deadline;
+    _ = @import("io/cancel.zig");
+}
 
 const std = @import("std");
 

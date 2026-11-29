@@ -5,15 +5,15 @@ const binary = encoding.binary;
 const flate = @import("flate.zig");
 const Allocator = std.mem.Allocator;
 
-pub const gzip_id1: u8 = 0x1f;
-pub const gzip_id2: u8 = 0x8b;
-pub const gzip_deflate: u8 = 8;
+const gzip_id1: u8 = 0x1f;
+const gzip_id2: u8 = 0x8b;
+const gzip_deflate: u8 = 8;
 
-pub const flag_text: u8 = 1 << 0;
-pub const flag_hcrc: u8 = 1 << 1;
-pub const flag_extra: u8 = 1 << 2;
-pub const flag_name: u8 = 1 << 3;
-pub const flag_comment: u8 = 1 << 4;
+const flag_text: u8 = 1 << 0;
+const flag_hcrc: u8 = 1 << 1;
+const flag_extra: u8 = 1 << 2;
+const flag_name: u8 = 1 << 3;
+const flag_comment: u8 = 1 << 4;
 
 pub const Error = error{
     InvalidHeader,

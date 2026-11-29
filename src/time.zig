@@ -1,4 +1,4 @@
-pub const duration = @import("time/duration.zig");
+const duration = @import("time/duration.zig");
 const time = @import("time/time.zig");
 pub const rate = @import("time/rate.zig");
 
@@ -28,5 +28,6 @@ pub const Kitchen = time.Kitchen;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = duration;
     _ = time;
 }

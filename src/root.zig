@@ -290,7 +290,7 @@ test "stdgo integration: net.http Request and Header" {
     try t.expectEqualStrings("application/json", req.header.get("content-type").?);
     try t.expectEqualStrings("Bearer token123", req.header.get("authorization").?);
     try t.expectEqualStrings("16", req.header.get("content-length").?);
-    try t.expectEqual(net.http.StatusOK, .ok);
+    try t.expectEqual(net.http.Status.ok, .ok);
 }
 
 fn mockHttpServerThread(std_io: std.Io, server: *std.Io.net.Server) void {
@@ -345,7 +345,7 @@ test "stdgo integration: net.http real TCP loopback round-trip" {
     var resp = try net.http.get(t.allocator, std_io, url);
     defer resp.close();
 
-    try t.expectEqual(net.http.StatusOK, resp.status);
+    try t.expectEqual(net.http.Status.ok, resp.status);
     try t.expectEqual(@as(u16, 200), resp.status_code);
     try t.expectEqualStrings("text/plain", resp.header.get("content-type").?);
 

@@ -24,8 +24,7 @@ const reader = @import("strings/reader.zig");
 pub const Builder = builder.Builder;
 /// Read-only `std.Io.Reader` over a byte slice.
 pub const Reader = reader.Reader;
-/// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
-pub const Rune = utf8.Rune;
+const Rune = utf8.Rune;
 
 fn containsRune(cutset: []const u8, target: Rune) bool {
     if (target < utf8.RuneSelf) {
@@ -117,10 +116,10 @@ pub fn clone(allocator: Allocator, s: []const u8) Allocator.Error![]u8 {
 
 /// Returns the number of UTF-8 runes (Unicode code points) in `s` in O(N) time.
 /// Each invalid UTF-8 byte is counted as 1 rune (`utf8.RuneError`). Call
-/// `stdgo.unicode.utf8.validString(s)` first if strict UTF-8 validation is required.
+/// `stdgo.unicode.utf8.valid(s)` first if strict UTF-8 validation is required.
 /// Use `s.len` for the O(1) byte length.
 pub fn length(s: []const u8) usize {
-    return utf8.runeCountInString(s);
+    return utf8.runeCount(s);
 }
 
 /// Reports whether `substr` is within `s`.

@@ -122,10 +122,6 @@ pub const Reader = struct {
         return &self.decompress.reader;
     }
 
-    pub fn close(self: *Reader) void {
-        _ = self;
-    }
-
     pub fn deinit(self: *Reader) void {
         self.allocator.free(self.window_buf);
         const alloc = self.allocator;

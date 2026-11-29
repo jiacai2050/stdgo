@@ -4,8 +4,8 @@ const duration_mod = @import("duration.zig");
 const deadlines = @import("../io/deadline.zig");
 const Mutex = @import("../sync/mutex.zig").Mutex;
 
-pub const Time = time_mod.Time;
-pub const Duration = duration_mod.Duration;
+const Time = time_mod.Time;
+const Duration = duration_mod.Duration;
 
 /// Limit defines the maximum frequency of some events.
 /// Represented as number of events per second.

@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const stdgo = @import("stdgo");
-const errgroup = stdgo.sync.errgroup;
+const ErrGroup = stdgo.sync.ErrGroup;
 
 pub fn main(init: std.process.Init) !void {
     const Worker = struct {
@@ -18,5 +18,5 @@ pub fn main(init: std.process.Init) !void {
         .{ init.io, 3 },
         .{ init.io, 4 },
     };
-    try errgroup.Group.run(init.gpa, init.io, Worker.run, &tasks, 2);
+    try ErrGroup.run(init.gpa, init.io, Worker.run, &tasks, 2);
 }

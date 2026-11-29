@@ -4,7 +4,7 @@
 
 const std = @import("std");
 
-pub const scanner = @import("bufio/scanner.zig");
+const scanner = @import("bufio/scanner.zig");
 pub const Scanner = scanner.Scanner;
 pub const SplitFunc = scanner.SplitFunc;
 pub const SplitResult = scanner.SplitResult;
@@ -15,4 +15,5 @@ pub const scanRunes = scanner.scanRunes;
 
 test {
     std.testing.refAllDecls(@This());
+    _ = scanner;
 }

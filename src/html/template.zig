@@ -73,7 +73,7 @@ pub const HTMLAttr = struct {
     pub const _safe_kind = text_pkg.SafeKind.attr;
 };
 
-pub const ContextState = enum {
+const ContextState = enum {
     text,
     tag,
     attr_value_unquoted,
@@ -90,7 +90,7 @@ pub const ContextState = enum {
     comment,
 };
 
-pub const Escaper = struct {
+const Escaper = struct {
     state: ContextState = .text,
     in_tag: bool = false,
     in_tag_name: bool = false,
@@ -278,7 +278,7 @@ pub const Escaper = struct {
 // Escaping filter functions registered into the inner template
 // -------------------------------------------------------------------------
 
-pub const Filters = struct {
+const Filters = struct {
     pub fn htmlEscaper(allocator: Allocator, args: []const Value) anyerror!Value {
         if (args.len == 0) return Value{ .string = "" };
         const arg = args[0];
@@ -612,7 +612,7 @@ fn valueToString(allocator: Allocator, val: Value) anyerror![]const u8 {
 // AST Contextual Auto-Escape Rewriter
 // -------------------------------------------------------------------------
 
-pub fn escapeNodes(
+fn escapeNodes(
     allocator: Allocator,
     nodes: []const Node,
     escaper: *Escaper,

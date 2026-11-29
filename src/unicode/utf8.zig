@@ -14,8 +14,8 @@ pub const MaxRune: Rune = 0x10FFFF; // maximum valid Unicode code point
 pub const UTFMax: usize = 4; // maximum number of bytes of a UTF-8 encoded Unicode character
 
 /// Code points in the surrogate range are not valid Unicode code points.
-pub const surrogate_min: Rune = 0xD800;
-pub const surrogate_max: Rune = 0xDFFF;
+const surrogate_min: Rune = 0xD800;
+const surrogate_max: Rune = 0xDFFF;
 
 const t1: u8 = 0b00000000;
 const tx: u8 = 0b10000000;
@@ -55,11 +55,6 @@ pub fn fullRune(p: []const u8) bool {
         return p.len >= 4;
     }
     return true; // invalid lead byte
-}
-
-/// fullRuneInString is like fullRune but its input is a string.
-pub fn fullRuneInString(s: []const u8) bool {
-    return fullRune(s);
 }
 
 /// decodeRune unpacks the first UTF-8 encoding in p and returns the rune and
@@ -127,11 +122,6 @@ pub fn decodeRune(p: []const u8) Decoded {
     return .{ .rune = RuneError, .size = 1 };
 }
 
-/// decodeRuneInString is like decodeRune but its input is a string.
-pub fn decodeRuneInString(s: []const u8) Decoded {
-    return decodeRune(s);
-}
-
 /// decodeLastRune unpacks the last UTF-8 encoding in p and returns the rune and
 /// its width in bytes. If p is empty it returns { RuneError, 0 }. Otherwise, if
 /// the encoding is invalid, it returns { RuneError, 1 }.
@@ -148,11 +138,6 @@ pub fn decodeLastRune(p: []const u8) Decoded {
         return decoded;
     }
     return .{ .rune = RuneError, .size = 1 };
-}
-
-/// decodeLastRuneInString is like decodeLastRune but its input is a string.
-pub fn decodeLastRuneInString(s: []const u8) Decoded {
-    return decodeLastRune(s);
 }
 
 /// runeLen returns the number of bytes in the UTF-8 encoding of the rune.
@@ -214,11 +199,6 @@ pub fn runeCount(p: []const u8) usize {
     return count;
 }
 
-/// runeCountInString is like runeCount but its input is a string.
-pub fn runeCountInString(s: []const u8) usize {
-    return runeCount(s);
-}
-
 /// validRune reports whether r can be legally encoded as UTF-8.
 pub fn validRune(r: Rune) bool {
     if (r > MaxRune) return false;
@@ -242,11 +222,6 @@ pub fn valid(p: []const u8) bool {
         i += d.size;
     }
     return true;
-}
-
-/// validString reports whether s consists entirely of valid UTF-8-encoded runes.
-pub fn validString(s: []const u8) bool {
-    return valid(s);
 }
 
 // -------------------------------------------------------------------------
@@ -302,23 +277,23 @@ test "unicode.utf8: decodeLastRune" {
     try testing.expectEqual(@as(usize, 3), prev.size);
 }
 
-test "unicode.utf8: runeCount and runeCountInString" {
+test "unicode.utf8: runeCount" {
     const testing = std.testing;
 
-    try testing.expectEqual(@as(usize, 0), runeCountInString(""));
-    try testing.expectEqual(@as(usize, 5), runeCountInString("Hello"));
-    try testing.expectEqual(@as(usize, 2), runeCountInString("世界"));
-    try testing.expectEqual(@as(usize, 9), runeCountInString("Hello, 世界"));
-    try testing.expectEqual(@as(usize, 10), runeCountInString("Hello, 世界😀"));
+    try testing.expectEqual(@as(usize, 0), runeCount(""));
+    try testing.expectEqual(@as(usize, 5), runeCount("Hello"));
+    try testing.expectEqual(@as(usize, 2), runeCount("世界"));
+    try testing.expectEqual(@as(usize, 9), runeCount("Hello, 世界"));
+    try testing.expectEqual(@as(usize, 10), runeCount("Hello, 世界😀"));
 }
 
-test "unicode.utf8: valid and validString" {
+test "unicode.utf8: valid" {
     const testing = std.testing;
 
-    try testing.expect(validString(""));
-    try testing.expect(validString("a"));
-    try testing.expect(validString("Hello, 世界!"));
-    try testing.expect(validString("😀🎉"));
+    try testing.expect(valid(""));
+    try testing.expect(valid("a"));
+    try testing.expect(valid("Hello, 世界!"));
+    try testing.expect(valid("😀🎉"));
 
     // Invalid sequences:
     try testing.expect(!valid(&[_]u8{0xFF})); // invalid lead byte

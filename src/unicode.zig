@@ -3,7 +3,7 @@ const std = @import("std");
 
 pub const utf8 = @import("unicode/utf8.zig");
 pub const utf16 = @import("unicode/utf16.zig");
-pub const letter = @import("unicode/letter.zig");
+const letter = @import("unicode/letter.zig");
 
 /// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
 pub const Rune = utf8.Rune;
@@ -35,6 +35,7 @@ pub const simpleFold = letter.simpleFold;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = letter;
 }
 
 test "unicode classification: isLetter, isDigit, isSpace, isPunct" {

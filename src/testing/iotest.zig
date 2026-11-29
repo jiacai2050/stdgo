@@ -4,8 +4,8 @@
 //! and truncation wrappers around standard stream abstractions.
 
 const std = @import("std");
-pub const Reader = std.Io.Reader;
-pub const Writer = std.Io.Writer;
+const Reader = std.Io.Reader;
+const Writer = std.Io.Writer;
 
 /// ErrReader returns an io.Reader that always returns ReadFailed (simulating an I/O read failure).
 pub const ErrReader = struct {

@@ -132,8 +132,3 @@ pub const Status = enum(u16) {
         };
     }
 };
-
-pub const StatusOK = Status.ok;
-pub const StatusNotFound = Status.not_found;
-pub const StatusBadRequest = Status.bad_request;
-pub const StatusInternalServerError = Status.internal_server_error;

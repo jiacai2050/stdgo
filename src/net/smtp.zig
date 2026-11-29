@@ -1,8 +1,8 @@
 //! Package smtp implements the Simple Mail Transfer Protocol as specified in RFC 5321.
 //! It also implements the PLAIN (RFC 4616) and CRAM-MD5 (RFC 2195) authentication mechanisms.
 const std = @import("std");
-pub const auth = @import("smtp/auth.zig");
-pub const client = @import("smtp/client.zig");
+const auth = @import("smtp/auth.zig");
+const client = @import("smtp/client.zig");
 const conn_mod = @import("conn.zig");
 const hostport = @import("hostport.zig");
 const Allocator = std.mem.Allocator;
@@ -169,4 +169,9 @@ test "smtp rejects CRLF command injection in arguments" {
     try testing.expectError(error.InvalidSmtpArgument, cl.hello("host\nRSET"));
     try testing.expectError(error.InvalidSmtpArgument, cl.mail("a@b.com>\r\nDATA"));
     try testing.expectError(error.InvalidSmtpArgument, cl.rcpt("b@c.com\nQUIT"));
+}
+
+test {
+    _ = auth;
+    _ = client;
 }

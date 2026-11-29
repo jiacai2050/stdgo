@@ -1,8 +1,8 @@
 pub const exec = @import("os/exec.zig");
-pub const file = @import("os/file.zig");
-pub const env = @import("os/env.zig");
+const file = @import("os/file.zig");
+const env = @import("os/env.zig");
 pub const user = @import("os/user.zig");
-pub const proc = @import("os/proc.zig");
+const proc = @import("os/proc.zig");
 
 // Direct aliases matching Go os package
 pub const File = file.File;
@@ -44,4 +44,7 @@ pub const tempDir = proc.tempDir;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = file;
+    _ = env;
+    _ = proc;
 }

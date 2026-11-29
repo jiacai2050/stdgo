@@ -185,7 +185,7 @@ pub fn main(init: std.process.Init) !void {
     // -------------------------------------------------------------
     std.debug.print("7. SOCKS5 Proxy Support:\n", .{});
     const socks_proxy_url = "socks5://user:pass@127.0.0.1:1080";
-    var proxy_details = try http.proxy.parseProxyDetails(gpa, socks_proxy_url);
+    var proxy_details = try http.parseProxyDetails(gpa, socks_proxy_url);
     defer proxy_details.deinit(gpa);
     std.debug.print("   - Configured SOCKS5 URL: '{s}' (is_socks5={})\n", .{ proxy_details.clean_proxy_url, proxy_details.is_socks5 });
     std.debug.print("   - SOCKS5 Auth: user='{?s}', pass='{?s}'\n", .{ proxy_details.socks_user, proxy_details.socks_pass });

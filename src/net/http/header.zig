@@ -14,7 +14,7 @@ pub fn isValidTokenChar(c: u8) bool {
     };
 }
 
-pub fn isCaseInsensitiveEqual(a: []const u8, b: []const u8) bool {
+fn isCaseInsensitiveEqual(a: []const u8, b: []const u8) bool {
     return std.ascii.eqlIgnoreCase(a, b);
 }
 

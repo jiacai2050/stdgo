@@ -4,7 +4,7 @@ const utf8 = @import("../unicode/utf8.zig");
 const Allocator = std.mem.Allocator;
 
 /// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
-pub const Rune = utf8.Rune;
+const Rune = utf8.Rune;
 
 /// Builder is used to efficiently build a string using write methods.
 /// Small strings (<= 64 bytes) stay in an inline stack buffer without heap allocation.

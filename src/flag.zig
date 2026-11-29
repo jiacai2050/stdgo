@@ -1,4 +1,4 @@
-pub const flag = @import("flag/flag.zig");
+const flag = @import("flag/flag.zig");
 
 pub const FlagSet = flag.FlagSet;
 pub const Flag = flag.Flag;

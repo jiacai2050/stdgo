@@ -1,13 +1,13 @@
 pub const url = @import("net/url.zig");
 pub const http = @import("net/http.zig");
-pub const ip = @import("net/ip.zig");
-pub const hostport = @import("net/hostport.zig");
+const ip = @import("net/ip.zig");
+const hostport = @import("net/hostport.zig");
 pub const textproto = @import("net/textproto.zig");
 pub const mail = @import("net/mail.zig");
-pub const conn = @import("net/conn.zig");
+const conn = @import("net/conn.zig");
 pub const netip = @import("net/netip.zig");
-pub const addr = @import("net/addr.zig");
-pub const udp = @import("net/udp.zig");
+const addr = @import("net/addr.zig");
+const udp = @import("net/udp.zig");
 pub const dns = @import("net/dns.zig");
 pub const smtp = @import("net/smtp.zig");
 
@@ -54,6 +54,11 @@ pub const lookupPort = addr.lookupPort;
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = ip;
+    _ = hostport;
+    _ = conn;
+    _ = addr;
+    _ = udp;
 }
 
 test "net.listen and net.Dialer loopback integration" {

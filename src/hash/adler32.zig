@@ -6,7 +6,6 @@ const Hash32 = hash_mod.Hash32;
 
 /// The size of an Adler-32 checksum in bytes.
 pub const Size: usize = 4;
-pub const size = Size;
 
 const mod: u32 = 65521;
 const nmax: usize = 5552;

@@ -1,21 +1,7 @@
 //! HTTP/HTTPS Proxy detection, environment parsing, and proxy authentication.
 const std = @import("std");
-const builtin = @import("builtin");
 const base64 = @import("../../encoding/base64.zig");
 const Allocator = std.mem.Allocator;
-const native_os = builtin.os.tag;
-
-/// Safely get an environment variable without C library dependence.
-/// In unit test mode, queries std.testing.environ.
-/// In production, returns null unless an explicit lookup function or Environ.Map is provided.
-pub fn getEnv(key: []const u8) ?[]const u8 {
-    if (builtin.is_test) {
-        if (native_os != .windows) {
-            return std.process.Environ.getPosix(std.testing.environ, key);
-        }
-    }
-    return null;
-}
 
 /// Checks whether `host` (which may include a port like `example.com:8080`) matches NO_PROXY rules.
 pub fn isNoProxy(no_proxy: []const u8, host_with_port: []const u8) bool {
@@ -63,15 +49,6 @@ pub fn isNoProxy(no_proxy: []const u8, host_with_port: []const u8) bool {
     }
 
     return false;
-}
-
-/// Resolves proxy from system environment variables (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY).
-pub fn proxyFromEnvironment(
-    allocator: Allocator,
-    scheme: []const u8,
-    host: []const u8,
-) !?[]const u8 {
-    return proxyFromEnvWithLookup(allocator, scheme, host, getEnv);
 }
 
 /// Resolves proxy using an explicitly provided std.process.Environ.Map.

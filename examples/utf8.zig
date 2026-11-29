@@ -12,7 +12,7 @@ pub fn main(_: std.process.Init) !void {
 
     // 1. Character count vs byte length
     const byte_len = text.len;
-    const rune_count = utf8.runeCountInString(text);
+    const rune_count = utf8.runeCount(text);
     std.debug.print("1. Text: \"{s}\"\n", .{text});
     std.debug.print("   -> Byte length: {d}\n", .{byte_len});
     std.debug.print("   -> Rune (character) count: {d}\n\n", .{rune_count});
@@ -22,7 +22,7 @@ pub fn main(_: std.process.Init) !void {
     var slice: []const u8 = text;
     var idx: usize = 0;
     while (slice.len > 0) {
-        const dec = utf8.decodeRuneInString(slice);
+        const dec = utf8.decodeRune(slice);
         std.debug.print("   [{d}] U+{X:0>4} (width: {d} bytes)\n", .{ idx, dec.rune, dec.size });
         slice = slice[dec.size..];
         idx += 1;
@@ -35,10 +35,10 @@ pub fn main(_: std.process.Init) !void {
 
     // 3. Reverse decoding (decodeLastRune)
     std.debug.print("3. Reverse Decoding from End:\n", .{});
-    const last1 = utf8.decodeLastRuneInString(text);
+    const last1 = utf8.decodeLastRune(text);
     std.debug.print("   -> Last rune: U+{X:0>4} (width: {d} bytes)\n", .{ last1.rune, last1.size });
     const text_without_last = text[0 .. text.len - last1.size];
-    const last2 = utf8.decodeLastRuneInString(text_without_last);
+    const last2 = utf8.decodeLastRune(text_without_last);
     std.debug.print("   -> Second to last rune: U+{X:0>4} (width: {d} bytes)\n\n", .{ last2.rune, last2.size });
 
     // 4. Encoding code points into UTF-8 bytes (encodeRune)
@@ -53,7 +53,7 @@ pub fn main(_: std.process.Init) !void {
 
     // 5. UTF-8 Validation
     std.debug.print("5. Validation Checks:\n", .{});
-    std.debug.print("   -> validString(\"{s}\"): {s}\n", .{ text, if (utf8.validString(text)) "VALID" else "INVALID" });
+    std.debug.print("   -> valid(\"{s}\"): {s}\n", .{ text, if (utf8.valid(text)) "VALID" else "INVALID" });
 
     const malformed = [_]u8{ 0xFF, 0xFE }; // Invalid UTF-8 bytes
     std.debug.print("   -> valid(0xFF 0xFE): {s}\n", .{if (utf8.valid(&malformed)) "VALID" else "INVALID"});

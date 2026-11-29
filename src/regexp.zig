@@ -1,4 +1,4 @@
-pub const regexp = @import("regexp/regexp.zig");
+const regexp = @import("regexp/regexp.zig");
 
 pub const Regexp = regexp.Regexp;
 pub const compile = regexp.Regexp.compile;
