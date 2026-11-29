@@ -16,11 +16,4 @@ pub const SingleFlight = singleflight.Group;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = waitgroup;
-    _ = once;
-    _ = mutex;
-    _ = pool;
-    _ = errgroup;
-    _ = semaphore;
-    _ = singleflight;
 }

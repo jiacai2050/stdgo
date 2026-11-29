@@ -147,7 +147,6 @@ pub fn unescapeString(allocator: Allocator, s: []const u8) ![]u8 {
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = template;
 }
 
 test "html escapeString basic" {

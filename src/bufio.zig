@@ -15,5 +15,4 @@ pub const scanRunes = scanner.scanRunes;
 
 test {
     std.testing.refAllDecls(@This());
-    _ = scanner;
 }

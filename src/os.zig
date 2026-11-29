@@ -44,9 +44,4 @@ pub const tempDir = proc.tempDir;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = exec;
-    _ = file;
-    _ = env;
-    _ = user;
-    _ = proc;
 }

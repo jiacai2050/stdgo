@@ -7,5 +7,4 @@ pub const Error = regexp.Error;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = regexp;
 }

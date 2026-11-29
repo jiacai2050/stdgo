@@ -9,12 +9,4 @@ pub const xml = @import("encoding/xml.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = binary;
-    _ = csv;
-    _ = base64;
-    _ = base32;
-    _ = ascii85;
-    _ = hex;
-    _ = json;
-    _ = xml;
 }

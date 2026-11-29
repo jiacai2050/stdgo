@@ -1,25 +1,25 @@
-# database/sql：设计、使用指南与 Go 对照
+# database/sql: Design, Usage Guide, and Go Comparison
 
-`stdgo.database.sql` 为 Zig 0.17 提供了对应 Go 标准库 `database/sql` 的接口，包含连接池、事务、预编译语句以及流式结果集扫描。
-
----
-
-## 1. 核心架构与设计原则
-
-1. **显式依赖注入（No Hidden State）**：
-   - 不依赖隐式全局状态或全局驱动表（Go 依赖包导入时的 `init()` 和 `sql.Register`）。`Allocator`、`std.Io` 和 `driver.Driver` 均由调用方显式传入 `DB.open`。
-2. **栈上参数绑定（Zero-Allocation Bindings）**：
-   - 参数绑定不走 Go 运行时的 `[]any` 装箱，而是在编译期根据元组或结构体类型在栈上分配固定长度缓冲区，没有堆分配开销。
-3. **编译期强类型扫描（Comptime Struct Scanning）**：
-   - 提供 `nextStruct` / `nextStructOwned` 和 `scanStruct` / `scanStructOwned`，在编译期严格按**区分大小写的列名**将结果解码到目标结构体（支持任意列顺序与 `SELECT *` 子集投影，零反射开销）。
-4. **统一超时控制（Monotonic Awake Deadline）**：
-   - 涉及 I/O 和连接池等待的操作接收 `Deadline`。内部基于 `std.Io.Clock.awake` 单调时钟计算时间，系统休眠期间不消耗超时配额。
+`stdgo.database.sql` provides a Zig 0.17 counterpart to Go's standard library `database/sql`, including connection pooling, transactions, prepared statements, and streaming result-set scanning.
 
 ---
 
-## 2. 快速上手
+## 1. Core Architecture and Design Principles
 
-### 2.1 初始化连接池与配置
+1. **Explicit Dependency Injection (No Hidden State)**:
+   - No implicit global state or global driver registry (unlike Go's package-import `init()` and `sql.Register`). `Allocator`, `std.Io`, and `driver.Driver` are all explicitly passed into `DB.open` by the caller.
+2. **Stack-Allocated Parameter Binding (Zero-Allocation Bindings)**:
+   - Instead of Go's runtime `[]any` boxing, parameter binding allocates fixed-size buffers on the stack at compile time based on the tuple or struct type, with zero heap allocation overhead.
+3. **Compile-Time Strongly Typed Scanning (Comptime Struct Scanning)**:
+   - `nextStruct` / `nextStructOwned` and `scanStruct` / `scanStructOwned` decode rows into target structs at compile time strictly by **case-sensitive column name** (supporting arbitrary column order and `SELECT *` subset projection with zero reflection overhead).
+4. **Unified Timeout Control (Monotonic Awake Deadline)**:
+   - Operations involving I/O or pool waiting accept a `Deadline`. Time is tracked using the monotonic `std.Io.Clock.awake` clock, so timeout budgets are not consumed while the system is asleep.
+
+---
+
+## 2. Quick Start
+
+### 2.1 Pool Initialization and Configuration
 
 ```zig
 const std = @import("std");
@@ -30,7 +30,7 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
     const io = init.io;
 
-    // 1. 初始化驱动（与 std.mem.Allocator / std.Io 一致，驱动实例需比 DB 活得更久）
+    // 1. Initialize the driver (like std.mem.Allocator / std.Io, the driver must outlive DB)
     var sqlite_drv = sql.sqlite.SQLiteDriver.init(allocator, .{
         .busy_timeout_ms = 5000,
         .foreign_keys = true,
@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) !void {
         .synchronous = .normal,
     });
 
-    // 2. 打开连接池
+    // 2. Open the connection pool
     const db = try sql.DB.open(
         allocator,
         io,
@@ -47,38 +47,38 @@ pub fn main(init: std.process.Init) !void {
     );
     defer db.close();
 
-    // 3. 配置连接池参数
+    // 3. Configure connection pool settings
     db.setMaxOpenConns(10);
     db.setMaxIdleConns(5);
     db.setConnMaxLifetime(std.time.ns_per_hour);
     db.setConnMaxIdleTime(10 * std.time.ns_per_min);
 
-    // 4. 健康检查
+    // 4. Health check
     try db.ping(.none);
 }
 ```
 
-`SQLiteDriver.Config` 常用选项说明：
-- `create`（默认 `true`）：读写模式下文件不存在时是否自动新建空库；设为 `false` 时缺失文件直接返回 `error.SQLiteOpenFailed`。
-- `read_only`（默认 `false`）：以只读模式打开（`SQLITE_OPEN_READONLY` + `PRAGMA query_only = ON`）。
-- `journal_mode`（`?JournalMode`）：
-  - `.delete`：默认回滚日志模式，每次事务提交后删除日志文件；
-  - `.truncate`：提交时将日志文件截断为 0 字节而非删除，在删除文件开销大的文件系统上更快；
-  - `.persist`：提交时清零日志头而不删除文件，避免每次提交更新目录元数据；
-  - `.memory`：回滚日志存内存，速度快，但事务中途崩溃/断电可能损坏库文件；
-  - `.wal`：预写日志（Write-Ahead Logging），读写互不阻塞，并发场景推荐；
-  - `.off`：完全关闭回滚日志，无法回滚且崩溃易损坏，仅适用于可重建的临时数据。
-- `synchronous`（`?Synchronous`）：
-  - `.off`：不做 `fsync`，最快但系统崩溃或断电可能损坏库；
-  - `.normal`：在关键节点刷盘，配合 `.wal` 不会损坏库文件（断电最多丢失最近几笔已提交事务），推荐与 `.wal` 搭配；
-  - `.full`：每次关键写入都刷盘，保证断电后已提交事务不丢，回滚日志模式默认值；
-  - `.extra`：在 `.full` 基础上对删除日志文件增加目录同步，进一步增强断电持久性。
+Common `SQLiteDriver.Config` options:
+- `create` (default `true`): Whether to automatically create an empty database file in read-write mode if it does not exist; when `false`, a missing file returns `error.SQLiteOpenFailed`.
+- `read_only` (default `false`): Open in read-only mode (`SQLITE_OPEN_READONLY` + `PRAGMA query_only = ON`).
+- `journal_mode` (`?JournalMode`):
+  - `.delete`: Default rollback journal mode; deletes the journal file after each transaction commit.
+  - `.truncate`: Truncates the journal file to 0 bytes on commit instead of deleting it, which is faster on filesystems where file deletion is expensive.
+  - `.persist`: Zeroes out the journal header on commit without deleting the file, avoiding directory metadata updates on every commit.
+  - `.memory`: Stores the rollback journal in memory; fast, but a crash or power loss mid-transaction may corrupt the database file.
+  - `.wal`: Write-Ahead Logging; readers and writers do not block each other. Recommended for concurrent workloads.
+  - `.off`: Disables the rollback journal completely; rollbacks are unavailable and crashes can easily corrupt the database. Suitable only for rebuildable temporary data.
+- `synchronous` (`?Synchronous`):
+  - `.off`: No `fsync`; fastest, but a system crash or power loss may corrupt the database.
+  - `.normal`: Syncs at critical moments; safe from corruption when paired with `.wal` (at most the last few committed transactions may be lost on power failure). Recommended with `.wal`.
+  - `.full`: Syncs on every critical write, guaranteeing committed transactions survive power loss; default for rollback journal modes.
+  - `.extra`: Extends `.full` with directory syncs when deleting journal files for extra durability on power loss.
 
-### 2.2 参数绑定规范（Bind）
+### 2.2 Parameter Binding Rules (Bind)
 
-`stdgo` 区分位置参数和具名参数，两类参数不能混用，参数数量或类型不匹配时会直接报错：
+`stdgo` distinguishes between positional and named parameters. Mixing the two is disallowed, and count or type mismatches fail immediately:
 
-- **位置参数（`?`）**：使用匿名元组 `.{ ... }`。
+- **Positional parameters (`?`)**: Pass an anonymous tuple `.{ ... }`.
   ```zig
   _ = try db.exec(
       "INSERT INTO users (name, age, balance) VALUES (?, ?, ?)",
@@ -86,7 +86,7 @@ pub fn main(init: std.process.Init) !void {
       .none,
   );
   ```
-- **具名参数（`:name`, `@name`, `$name`）**：使用匿名结构体字面量 `.{ .name = ... }`。
+- **Named parameters (`:name`, `@name`, `$name`)**: Pass an anonymous struct literal `.{ .name = ... }`.
   ```zig
   _ = try db.exec(
       "INSERT INTO users (name, age) VALUES (:name, :age)",
@@ -94,15 +94,15 @@ pub fn main(init: std.process.Init) !void {
       .none,
   );
   ```
-- **无参数**：使用空元组 `.{}`。
+- **No parameters**: Pass an empty tuple `.{}`.
   ```zig
   _ = try db.exec("DELETE FROM users", .{}, .none);
   ```
-- **校验规则**：
-  - 若 SQL 包含具名占位符（如 `:name`），传入元组会返回 `error.SQLitePositionalArgForNamedParam`。
-  - 参数数量与占位符数量不一致时返回 `error.SQLiteParameterCountMismatch`。
+- **Validation rules**:
+  - Passing a positional tuple when the SQL contains named placeholders (such as `:name`) returns `error.SQLitePositionalArgForNamedParam`.
+  - A mismatch between the number of arguments and placeholders returns `error.SQLiteParameterCountMismatch`.
 
-### 2.3 执行写操作（Exec）
+### 2.3 Executing Write Operations (Exec)
 
 ```zig
 const res = try db.exec(
@@ -115,7 +115,7 @@ const affected = try res.rowsAffected();
 std.debug.print("Rows affected: {d}\n", .{affected});
 ```
 
-### 2.4 查询单行（QueryRow & scanStruct）
+### 2.4 Querying a Single Row (QueryRow & scanStruct)
 
 ```zig
 const UserSummary = struct {
@@ -137,18 +137,18 @@ const user = row.scanStruct(UserSummary, .none) catch |err| switch (err) {
 std.debug.print("User: {s}, Balance: {d:.2}\n", .{ user.name, user.balance });
 ```
 
-如果需要在 `row.close()` 后继续持有结构体中的 `[]const u8` / `Blob` 字段，可以使用 `scanStructOwned`（类似 `std.json.Parsed(T)`，返回 `sql.Owned(T)` 包装体，自动深拷贝切片并立即关闭 `row` 归还连接），通过 `defer owned.deinit()` 释放：
+If you need to retain `[]const u8` / `Blob` fields in the struct after `row.close()`, use `scanStructOwned` (similar to `std.json.Parsed(T)`, returning a `sql.Owned(T)` wrapper that automatically deep-copies slices and immediately closes `row` to return the connection to the pool), and release it with `defer owned.deinit()`:
 
 ```zig
 var owned_row = db.queryRow("SELECT name, balance FROM users WHERE id = ?", .{1}, .none);
 const owned = try owned_row.scanStructOwned(allocator, UserSummary, .none);
 defer owned.deinit();
 
-// 此时连接已自动归还连接池，owned.value.name 可安全跨作用域持有
+// The connection is already returned to the pool; owned.value.name is safe to hold across scopes
 std.debug.print("Owned user: {s}\n", .{owned.value.name});
 ```
 
-### 2.5 查询多行结果集（Query & nextStruct）
+### 2.5 Querying Multiple Rows (Query & nextStruct)
 
 ```zig
 const User = struct {
@@ -161,7 +161,7 @@ const User = struct {
 var rows = try db.query("SELECT id, name, age, balance FROM users WHERE age >= ?", .{18}, .none);
 defer rows.close();
 
-// 列元数据探测
+// Inspect column metadata
 const col_count = rows.columnCount();
 for (0..col_count) |i| {
     const col_type = try rows.columnType(i);
@@ -172,41 +172,41 @@ for (0..col_count) |i| {
     });
 }
 
-// 流式强类型迭代
+// Streaming strongly typed iteration
 while (try rows.nextStruct(User, .none)) |u| {
     std.debug.print("User #{d}: {s}, Age: {d}\n", .{ u.id, u.name, u.age });
 }
 
-// 检查迭代期间是否发生错误
+// Check for errors encountered during iteration
 if (rows.err()) |err| return err;
 ```
 
 > [!IMPORTANT]
-> **字符串与切片的内存借用生命周期（以及 `scanStructOwned`）**：
-> - `scanStruct` / `scanStructOwned` / `nextStruct` / `nextStructOwned` 严格按**区分大小写的列名**映射字段（与 `SELECT` 列序无关，且忽略结构体未声明的多余列）；表达式列请用 `AS` 起别名，若字段缺失返回 `error.ColumnNotFound`，同名列冲突返回 `error.AmbiguousColumnName`。
-> - 扫描出的 `[]const u8`（字符串或 `Blob` 数据）直接借用驱动内部缓冲区。在调用 `rows.close()` 或 `row.close()` 后，这部分内存会被释放或复用；若需要在结果集关闭后继续持有该数据，单行可调用 `row.scanStructOwned(allocator, T, .none)`，多行迭代可调用 `rows.nextStructOwned(allocator, T, .none)`（均返回 `sql.Owned(T)`，自动深拷贝切片，通过 `defer owned.deinit()` 释放）。
-> - `rows.columnName(i)` 与 `rows.columnType(i)` 返回的列名/类型名切片同样借用自驱动内部内存，仅在 `rows.close()` 前有效。
-> - 对于不含切片/指针的纯值类型结构体（如 `struct { count: i64 }`），`row.scanStruct()` 成功后会自动关闭并归还连接；但仍建议配合 `defer row.close()`（幂等）。
+> **Borrowed Lifetime of Strings and Slices (and `scanStructOwned`)**:
+> - `scanStruct` / `scanStructOwned` / `nextStruct` / `nextStructOwned` map fields strictly by **case-sensitive column name** (independent of `SELECT` column order, ignoring extra columns not declared on the struct). Alias expression columns with `AS`. Missing fields return `error.ColumnNotFound`; duplicate column names return `error.AmbiguousColumnName`.
+> - Scanned `[]const u8` values (strings or `Blob` data) borrow directly from the driver's internal buffers and are freed or reused once `rows.close()` or `row.close()` is called. To keep data alive after closing the result set, use `row.scanStructOwned(allocator, T, .none)` for single rows or `rows.nextStructOwned(allocator, T, .none)` for multi-row iteration (both return `sql.Owned(T)` with deep-copied slices, released via `defer owned.deinit()`).
+> - Column name and type name slices returned by `rows.columnName(i)` and `rows.columnType(i)` also borrow from driver-internal memory and remain valid only until `rows.close()`.
+> - For plain value structs containing no slices or pointers (e.g., `struct { count: i64 }`), `row.scanStruct()` automatically closes and returns the connection on success; pairing with `defer row.close()` is still recommended (it is idempotent).
 
-### 2.6 事务管理（ACID Transactions）
+### 2.6 Transactions (ACID Transactions)
 
 ```zig
 var tx = try db.beginTx(.{
     .isolation = .serializable,
     .read_only = false,
 }, .none);
-// 用 defer 而非 errdefer：覆盖报错和正常提前 return 两种未提交路径，避免连接泄漏；
-// 若已成功 commit()，rollback() 会直接返回 error.TxDone（不触碰数据库），由 catch {} 安全忽略。
+// Use defer rather than errdefer to cover both error and early-return paths without leaking the connection;
+// if commit() already succeeded, rollback() returns error.TxDone (without touching the DB), safely ignored by catch {}.
 defer tx.rollback(.none) catch {};
 
 _ = try tx.exec("UPDATE accounts SET balance = balance - 100 WHERE id = 1", .{}, .none);
 _ = try tx.exec("UPDATE accounts SET balance = balance + 100 WHERE id = 2", .{}, .none);
 
-// 提交事务
+// Commit the transaction
 try tx.commit(.none);
 ```
 
-### 2.7 预编译语句（Stmt）
+### 2.7 Prepared Statements (Stmt)
 
 ```zig
 var stmt = try db.prepare(
@@ -226,20 +226,20 @@ for (batch) |item| {
 ```
 
 > [!NOTE]
-> **连接独占、参数生命周期与多语句约定**：
-> - **`DB.prepare()` 会独占一条连接池连接**直到调用 `stmt.close()`（与 Go `database/sql` 的连接池共享逻辑语句不同），因此请按作用域使用并及时 `defer stmt.close()`，不要跨请求长期缓存 `DB.prepare()` 返回的语句以免耗尽连接池。
-> - `exec()` 绑定切片参数采用零拷贝（`SQLITE_STATIC`），并在返回前自动复位语句与清空绑定；无参数调用（`.{}`）支持顺序执行多条 SQL（如建表/迁移脚本）。
-> - `query()` 绑定切片参数会由驱动拷贝（`SQLITE_TRANSIENT`），调用方的临时缓冲区无需存活到 `rows.close()`；`prepare()` 与带参数的 `exec()` 严格要求单条 SQL，尾部存在多余可执行语句时返回 `error.SQLiteMultipleStatements`。
-> - `Tx.commit()` / `Tx.rollback()` 或提前 `stmt.close()` 会自动关闭并失效关联的 `Rows` 与 `Stmt`，避免悬空游标与 use-after-free。
-> - `stdgo.time.Time` 默认按 Unix 秒（`i64`）绑定，扫描时支持 Unix 秒及 `RFC3339Nano` / `RFC3339` / `2006-01-02 15:04:05` / `2006-01-02` 字符串；若需写入亚秒精度，请显式格式化或实现自定义 `.bind()`。
-> - 如需获取 SQLite 详细错误文本（如约束冲突或语法错误细节），可通过 `var conn = try db.conn(.none); defer conn.close();` 借出独享连接后调用 `conn.lastError()`，或在 `Rows` 上调用 `rows.lastError()`。`conn.close()` 是幂等的，且会自动关闭并失效由该连接派生的未关闭 `Tx`、`Stmt`、`Rows`（返回 `error.ConnDone`）。
-> - 如需调用驱动特有的底层能力（如原生 SQLite C API），可在借出的 `Conn` 上使用 `conn.raw(ctx, callback)`，并通过 `SQLiteDriver.SQLiteConn.fromDriverConn(raw_conn)` 安全转换后访问 `sc.handle()`（内部校验 vtable 指针，类型不匹配返回 `null`；回调内禁止重入 `Conn` 方法，也不得将底层句柄带出回调外）。
+> **Connection Exclusivity, Parameter Lifetimes, and Multi-Statement Semantics**:
+> - **`DB.prepare()` holds an exclusive connection from the pool** until `stmt.close()` is called (unlike Go's `database/sql`, where logical statements are shared across the pool). Scope statements locally with `defer stmt.close()`, and avoid caching `DB.prepare()` statements across requests to prevent pool exhaustion.
+> - `exec()` binds slice parameters with zero copy (`SQLITE_STATIC`) and automatically resets the statement and clears bindings before returning. Parameterless `exec()` calls (`.{}`) support executing multiple sequential SQL statements (such as schema creation or migration scripts).
+> - `query()` copies slice parameters inside the driver (`SQLITE_TRANSIENT`), so caller temporary buffers do not need to outlive `rows.close()`. `prepare()` and parameterized `exec()` strictly require a single SQL statement and return `error.SQLiteMultipleStatements` if trailing executable statements are present.
+> - `Tx.commit()` / `Tx.rollback()` or an early `stmt.close()` automatically closes and invalidates any associated `Rows` and `Stmt`, preventing dangling cursors and use-after-free bugs.
+> - `stdgo.time.Time` binds as Unix seconds (`i64`) by default; scanning supports Unix seconds as well as `RFC3339Nano`, `RFC3339`, `2006-01-02 15:04:05`, and `2006-01-02` strings. For sub-second write precision, format explicitly or implement a custom `.bind()`.
+> - To inspect detailed SQLite error messages (such as constraint violations or syntax error details), acquire a dedicated connection via `var conn = try db.conn(.none); defer conn.close();` and call `conn.lastError()`, or call `rows.lastError()` on `Rows`. `conn.close()` is idempotent and automatically closes and invalidates any unclosed `Tx`, `Stmt`, or `Rows` derived from it (returning `error.ConnDone`).
+> - To access driver-specific low-level capabilities (such as the native SQLite C API), call `conn.raw(ctx, callback)` on a borrowed `Conn`, safely cast via `SQLiteDriver.SQLiteConn.fromDriverConn(raw_conn)`, and access `sc.handle()` (checks the vtable pointer internally and returns `null` on mismatch; do not re-enter `Conn` methods inside the callback or let the underlying handle escape the callback).
 
 ---
 
-## 3. 类型系统与 `bind` / `scan` 协议
+## 3. Type System and `bind` / `scan` Protocol
 
-底层驱动的值表示定义在 `driver.Value` 中：
+Driver-level values are represented by `driver.Value`:
 
 ```zig
 pub const Value = union(enum) {
@@ -255,24 +255,26 @@ pub const Value = union(enum) {
 };
 ```
 
-### 3.1 二进制大对象（BLOB）
-Zig 中字符串和二进制切片类型都是 `[]const u8`。为了避免将二进制数据当作 SQL `TEXT` 处理（在遇到 `\x00` 字节时被提前截断），`stdgo` 提供了专用的 `sql.Blob`：
+### 3.1 Binary Large Objects (BLOB)
+
+In Zig, both strings and byte slices have type `[]const u8`. To prevent binary data from being treated as SQL `TEXT` (and prematurely truncated on `\x00` bytes), `stdgo` provides a dedicated `sql.Blob` type:
 
 ```zig
-// 写入 BLOB
+// Write a BLOB
 const data = sql.blob("BIN\x00\xFF\xAA\x55");
 _ = try db.exec("INSERT INTO files (payload) VALUES (?)", .{data}, .none);
 
-// 读取 BLOB
+// Read a BLOB
 const FileRecord = struct { payload: sql.Blob };
 const file = try row.scanStruct(FileRecord, .none);
 std.debug.print("Blob len: {d}\n", .{file.payload.data.len});
 ```
 
-### 3.2 自定义类型扩展协议（Custom Valuer / Scanner）
-自定义类型实现对应的方法后，可直接被 `bind` 绑定或接收 `scan` 扫描：
+### 3.2 Custom Type Extensions (Custom Valuer / Scanner)
 
-- **写入自定义类型**：实现 `pub fn bind(self: @This()) Value`
+Custom types can participate directly in `bind` and `scan` by implementing the corresponding methods:
+
+- **Writing custom types**: Implement `pub fn bind(self: @This()) Value`
   ```zig
   const CustomId = struct {
       id: i64,
@@ -281,7 +283,7 @@ std.debug.print("Blob len: {d}\n", .{file.payload.data.len});
       }
   };
   ```
-- **读取自定义类型**：实现 `pub fn scan(self: *@This(), v: Value) !void`
+- **Reading custom types**: Implement `pub fn scan(self: *@This(), v: Value) !void`
   ```zig
   const CustomJson = struct {
       count: usize = 0,
@@ -296,41 +298,41 @@ std.debug.print("Blob len: {d}\n", .{file.payload.data.len});
 
 ---
 
-## 4. 与 Go `database/sql` 对照表
+## 4. Comparison with Go `database/sql`
 
-| 维度 | stdgo (`database/sql`) | Go (`database/sql`) | 差异说明 |
+| Aspect | stdgo (`database/sql`) | Go (`database/sql`) | Notes |
 | :--- | :--- | :--- | :--- |
-| **内存与环境隔离** | 显式注入 `allocator` 和 `std.Io` | 依赖隐式运行时与全局 GC | 无隐藏全局状态，不使用全局分配器，内存和 I/O 资源完全由调用方传入。 |
-| **驱动注册** | 显式实例化驱动并传给 `DB.open` | 包导入 `init()` + `sql.Register` 全局表 | 避免包导入的注册副作用，同一个进程可以同时打开多个不同配置的驱动实例。 |
-| **参数绑定形式** | 匿名元组 `.{}` 与匿名结构体 `.{ .name = ... }` | 变长切片 `args ...any` / `sql.Named` | 栈上在编译期展开，没有堆分配；位置参数与具名参数分开，禁止混用。 |
-| **结果集扫描** | `rows.nextStruct(T)` 编译期直接解码 | `rows.Scan(&dest...)` / 第三方库 `sqlx` | 编译期直接将多列数据扫描到强类型结构体，没有运行时反射开销。 |
-| **超时与取消控制** | 按操作传入 `Deadline`（单调 `.awake`） | 沿 context 树传递 `context.Context` | 单次操作显式指定预算，系统休眠时不扣减超时额度；事务回滚超时须调用方处理。 |
-| **事务内 Stmt 生命周期** | Commit / Rollback 时自动关闭并失效 | 依赖驱动内部实现或调用方手动关闭 | 事务结束时自动清理关联的 Stmt，再次调用返回 `error.TxDone`，防止连接归还后引发泄露或锁冲突。 |
-| **自定义类型映射** | 实现 `.bind()` 与 `.scan()` 方法 | 实现 `driver.Valuer` 与 `sql.Scanner` 接口 | 编译期通过 `@hasDecl` 检测类型方法，没有接口动态分发（interface vtable）开销。 |
-| **二进制表示** | 专用的 `sql.Blob` / `sql.blob()` 类型 | 原生 `[]byte` 切片与 `string` 区分 | Zig 缺少独立的字节切片类型，用 `Blob` 包装避免底层当成 C 风格以 `\0` 结尾的字符串截断。 |
-| **连接池统计** | `DBStats` 结构体 | `sql.DBStats` 结构体 | 字段基本对齐，包含最大连接数、打开连接数、在用连接数、空闲数和等待统计。 |
+| **Memory & Environment Isolation** | Explicitly injects `allocator` and `std.Io` | Relies on implicit runtime and global GC | No hidden global state or global allocator; memory and I/O resources are supplied entirely by the caller. |
+| **Driver Registration** | Explicitly instantiate driver and pass to `DB.open` | Package import `init()` + global `sql.Register` registry | Avoids import side effects; a single process can open multiple driver instances with different configurations simultaneously. |
+| **Parameter Binding** | Anonymous tuples `.{}` and anonymous structs `.{ .name = ... }` | Variadic `args ...any` / `sql.Named` | Expanded on the stack at compile time with zero heap allocation; positional and named parameters are kept separate and cannot be mixed. |
+| **Result-Set Scanning** | `rows.nextStruct(T)` compile-time direct decoding | `rows.Scan(&dest...)` / third-party `sqlx` | Scans multiple columns directly into strongly typed structs at compile time with no runtime reflection overhead. |
+| **Timeouts & Cancellation** | Per-operation `Deadline` (monotonic `.awake`) | `context.Context` propagated through context trees | Explicit budget per operation; system sleep does not consume timeout quota; rollback timeouts are handled by the caller. |
+| **In-Tx Stmt Lifecycle** | Automatically closed and invalidated on Commit / Rollback | Depends on driver implementation or manual caller close | Cleans up associated statements when a transaction ends; subsequent calls return `error.TxDone`, preventing leaks or lock contention after connection return. |
+| **Custom Type Mapping** | Implement `.bind()` and `.scan()` methods | Implement `driver.Valuer` and `sql.Scanner` interfaces | Detected at compile time via `@hasDecl` with no dynamic interface dispatch (vtable) overhead. |
+| **Binary Representation** | Dedicated `sql.Blob` / `sql.blob()` wrapper | Distinct native `[]byte` and `string` types | Zig does not distinguish byte slices from string slices; wrapping in `Blob` prevents truncation at `\0` as C-style text. |
+| **Pool Statistics** | `DBStats` struct | `sql.DBStats` struct | Largely aligned fields covering max open connections, open count, in-use count, idle count, and wait statistics. |
 
 ---
 
-## 5. 常见错误与排查指南
+## 5. Common Errors and Troubleshooting
 
-- **`error.SQLitePositionalArgForNamedParam`**：
-  SQL 中包含 `:name`、`@name` 等具名占位符，但执行时传入了位置元组（如 `.{ "val" }`）。请改为匿名结构体 `.{ .name = "val" }`。
-- **`error.SQLiteParameterCountMismatch`**：
-  传入参数的数量与 SQL 语句中的占位符数量不一致。
-- **`error.ConnDone`**：
-  通过 `db.conn()` 借出的独享连接已调用 `conn.close()` 归还，不能继续在该连接或其尚未关闭的 `Tx`/`Stmt`/`Rows` 上执行操作。
-- **`error.StmtClosed`**：
-  预编译语句已调用 `stmt.close()` 关闭，不能继续在其上执行 `exec`/`query` 或读取其关联的 `Rows`。
-- **`error.IntegerOverflow`**：
-  绑定超过 `i64` 范围的无符号整数（如大 `u64`）或扫描整数溢出目标类型宽度时返回。
-- **`error.TxDone`**：
-  事务已提交或已回滚，不能继续在该事务或事务内的 `TxStmt` 上执行操作。
-- **`error.ErrNoRows`**：
-  `queryRow` 未匹配到任何数据行，对应 Go 的 `sql.ErrNoRows`。
-- **`error.ColumnNotFound`**：
-  `scanStruct` / `nextStruct` 中目标结构体的某个字段在结果集中找不到精确同名（区分大小写）的列。
-- **`error.AmbiguousColumnName`**：
-  结果集中存在多个与目标结构体字段同名的列（常见于 `JOIN`），请使用 `AS` 为列起唯一别名。
-- **`error.ColumnCountMismatch`**：
-  `scanValues` 或 `Rows.next` 传入的 `[]Value` 长度与 SQL 返回列数不一致。
+- **`error.SQLitePositionalArgForNamedParam`**:
+  The SQL contains named placeholders such as `:name` or `@name`, but a positional tuple (e.g., `.{ "val" }`) was passed. Switch to an anonymous struct such as `.{ .name = "val" }`.
+- **`error.SQLiteParameterCountMismatch`**:
+  The number of supplied arguments does not match the number of placeholders in the SQL statement.
+- **`error.ConnDone`**:
+  A dedicated connection borrowed via `db.conn()` has already been returned via `conn.close()`; operations cannot continue on that connection or any unclosed `Tx` / `Stmt` / `Rows` derived from it.
+- **`error.StmtClosed`**:
+  A prepared statement has already been closed via `stmt.close()`; you can no longer call `exec` / `query` on it or read from its associated `Rows`.
+- **`error.IntegerOverflow`**:
+  Returned when binding an unsigned integer that exceeds the `i64` range (such as a large `u64`), or when scanning an integer that overflows the target type's width.
+- **`error.TxDone`**:
+  The transaction has already been committed or rolled back; no further operations can be executed on the transaction or its `TxStmt`.
+- **`error.ErrNoRows`**:
+  `queryRow` matched no rows; equivalent to Go's `sql.ErrNoRows`.
+- **`error.ColumnNotFound`**:
+  A field on the target struct passed to `scanStruct` / `nextStruct` has no exact (case-sensitive) matching column name in the result set.
+- **`error.AmbiguousColumnName`**:
+  The result set contains multiple columns with the same name as a target struct field (common in `JOIN` queries); use `AS` to give each column a unique alias.
+- **`error.ColumnCountMismatch`**:
+  The length of the `[]Value` slice passed to `scanValues` or `Rows.next` does not match the number of columns returned by the query.

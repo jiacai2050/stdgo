@@ -54,18 +54,6 @@ pub const lookupPort = addr.lookupPort;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = url;
-    _ = http;
-    _ = ip;
-    _ = hostport;
-    _ = textproto;
-    _ = mail;
-    _ = conn;
-    _ = netip;
-    _ = addr;
-    _ = udp;
-    _ = dns;
-    _ = smtp;
 }
 
 test "net.listen and net.Dialer loopback integration" {

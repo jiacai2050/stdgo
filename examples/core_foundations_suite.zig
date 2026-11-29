@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("\n[2] testing.iotest Demo:\n", .{});
     const test_payload = "ABCDEFGHIJ";
     var fixed_r = std.Io.Reader.fixed(test_payload);
-    var one_byte_r = stdgo.testing_pkg.iotest.OneByteReader.init(&fixed_r);
+    var one_byte_r = stdgo.testing.iotest.OneByteReader.init(&fixed_r);
     var obr = one_byte_r.reader();
 
     var single_byte_buf: [1]u8 = undefined;
@@ -48,7 +48,7 @@ pub fn main(init: std.process.Init) !void {
 
     var trunc_buf: [32]u8 = undefined;
     var dst_w = std.Io.Writer.fixed(&trunc_buf);
-    var trunc_writer = stdgo.testing_pkg.iotest.TruncateWriter.init(&dst_w, 7);
+    var trunc_writer = stdgo.testing.iotest.TruncateWriter.init(&dst_w, 7);
     try trunc_writer.writer().writeAll("Hello, World!");
     std.debug.print("    TruncateWriter(limit=7):    '{s}'\n", .{dst_w.buffered()});
 

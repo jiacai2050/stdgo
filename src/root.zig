@@ -32,29 +32,29 @@ pub const unicode = @import("unicode.zig");
 pub const Rune = unicode.Rune;
 pub const expvar = @import("expvar.zig");
 pub const index = @import("index.zig");
-pub const testing_pkg = @import("testing.zig");
+pub const testing = @import("testing.zig");
 pub const image = @import("image.zig");
 pub const debug = @import("debug.zig");
 
 test "stdgo integration: bytes.Buffer + io.copy + bytes.Reader" {
-    const testing = std.testing;
+    const t = std.testing;
 
     const source_text = "The quick brown fox jumps over the lazy dog";
     var r = bytes.Reader.init(source_text);
 
-    var buf = bytes.Buffer.init(testing.allocator);
+    var buf = bytes.Buffer.init(t.allocator);
     defer buf.deinit();
 
     const copied = try io.copy(buf.writer(), r.reader());
 
-    try testing.expectEqual(@as(u64, source_text.len), copied);
-    try testing.expectEqualStrings(source_text, buf.string());
+    try t.expectEqual(@as(u64, source_text.len), copied);
+    try t.expectEqualStrings(source_text, buf.string());
 }
 
 test "stdgo integration: bytes.Reader + encoding.binary" {
-    const testing = std.testing;
+    const t = std.testing;
 
-    var buf = bytes.Buffer.init(testing.allocator);
+    var buf = bytes.Buffer.init(t.allocator);
     defer buf.deinit();
 
     var varint_scratch: [10]u8 = undefined;
@@ -74,16 +74,16 @@ test "stdgo integration: bytes.Reader + encoding.binary" {
         idx += 1;
     }
 
-    try testing.expectEqual(numbers.len, idx);
+    try t.expectEqual(numbers.len, idx);
     for (numbers, 0..) |expected, i| {
-        try testing.expectEqual(expected, decoded[i]);
+        try t.expectEqual(expected, decoded[i]);
     }
 }
 
 test "stdgo integration: csv + zip + regexp pipeline" {
-    const testing = std.testing;
+    const t = std.testing;
 
-    var csv_buf = bytes.Buffer.init(testing.allocator);
+    var csv_buf = bytes.Buffer.init(t.allocator);
     defer csv_buf.deinit();
 
     var csv_w = encoding.csv.Writer.init(csv_buf.writer());
@@ -94,35 +94,35 @@ test "stdgo integration: csv + zip + regexp pipeline" {
     try csv_w.write(&r2);
     try csv_w.write(&r3);
 
-    var zip_buf = bytes.Buffer.init(testing.allocator);
+    var zip_buf = bytes.Buffer.init(t.allocator);
     defer zip_buf.deinit();
 
-    var zw = archive.zip.Writer.init(testing.allocator, zip_buf.writer());
+    var zw = archive.zip.Writer.init(t.allocator, zip_buf.writer());
     defer zw.deinit();
     try zw.writeFile("users.csv", csv_buf.bytes(), .store);
     try zw.close();
 
-    var zr = try archive.zip.Reader.init(testing.allocator, zip_buf.bytes());
+    var zr = try archive.zip.Reader.init(t.allocator, zip_buf.bytes());
     defer zr.deinit();
 
     const files = zr.files();
-    try testing.expectEqual(@as(usize, 1), files.len);
-    try testing.expectEqualStrings("users.csv", files[0].header.name);
+    try t.expectEqual(@as(usize, 1), files.len);
+    try t.expectEqualStrings("users.csv", files[0].header.name);
 
-    const extracted = try files[0].open(testing.allocator);
-    defer testing.allocator.free(extracted);
+    const extracted = try files[0].open(t.allocator);
+    defer t.allocator.free(extracted);
 
-    var re = try regexp.compile(testing.allocator, "[a-z]+@example\\.[a-z]+");
+    var re = try regexp.compile(t.allocator, "[a-z]+@example\\.[a-z]+");
     defer re.deinit();
 
-    try testing.expect(re.matchString(extracted));
-    try testing.expectEqualStrings("alice@example.com", re.findString(extracted).?);
+    try t.expect(re.matchString(extracted));
+    try t.expectEqualStrings("alice@example.com", re.findString(extracted).?);
 }
 
 test "stdgo integration: flag + tabwriter CLI formatting" {
-    const testing = std.testing;
+    const t = std.testing;
 
-    var fs = flag.FlagSet.init(testing.allocator, "server");
+    var fs = flag.FlagSet.init(t.allocator, "server");
     defer fs.deinit();
 
     var port: i64 = 8080;
@@ -136,13 +136,13 @@ test "stdgo integration: flag + tabwriter CLI formatting" {
     const argv = [_][]const u8{ "--port=9000", "--debug" };
     try fs.parse(&argv);
 
-    try testing.expectEqual(@as(i64, 9000), port);
-    try testing.expect(debug_mode);
+    try t.expectEqual(@as(i64, 9000), port);
+    try t.expect(debug_mode);
 
-    var table_buf = bytes.Buffer.init(testing.allocator);
+    var table_buf = bytes.Buffer.init(t.allocator);
     defer table_buf.deinit();
 
-    var tw = text.tabwriter.Writer.init(testing.allocator, table_buf.writer(), 0, 8, 2, ' ', 0);
+    var tw = text.tabwriter.Writer.init(t.allocator, table_buf.writer(), 0, 8, 2, ' ', 0);
     defer tw.deinit();
 
     _ = try tw.write("OPTION\tVALUE\tDESCRIPTION\n");
@@ -155,13 +155,13 @@ test "stdgo integration: flag + tabwriter CLI formatting" {
         "port    9000   listen port\n" ++
         "debug   true   enable debug logging\n";
 
-    try testing.expectEqualStrings(expected, table_buf.string());
+    try t.expectEqualStrings(expected, table_buf.string());
 }
 
 test "stdgo integration: tar + crypto.sha256 streaming hash" {
-    const testing = std.testing;
+    const t = std.testing;
 
-    var tar_buf = bytes.Buffer.init(testing.allocator);
+    var tar_buf = bytes.Buffer.init(t.allocator);
     defer tar_buf.deinit();
 
     var tw = archive.tar.Writer.init(tar_buf.writer());
@@ -177,24 +177,24 @@ test "stdgo integration: tar + crypto.sha256 streaming hash" {
     var br = bytes.Reader.init(tar_buf.bytes());
     var tr = archive.tar.Reader.init(br.reader());
     const ent = (try tr.next()).?;
-    try testing.expectEqualStrings("payload.bin", ent.name);
+    try t.expectEqualStrings("payload.bin", ent.name);
 
     var sha_digest = crypto.sha256.New();
     const copied = try io.copy(sha_digest.writer(), tr.reader());
-    try testing.expectEqual(@as(u64, payload.len), copied);
+    try t.expectEqual(@as(u64, payload.len), copied);
 
     var final_hash: [32]u8 = undefined;
     sha_digest.sum(&final_hash);
 
     const expected_hash = crypto.sha256.Sum256(payload);
-    try testing.expectEqualStrings(&expected_hash, &final_hash);
+    try t.expectEqualStrings(&expected_hash, &final_hash);
 }
 
 test "stdgo integration: strings.Builder + time.parseDuration + slices.sort" {
-    const testing = std.testing;
+    const t = std.testing;
 
     // 1. Build a log line
-    var sb = strings.Builder.init(testing.allocator);
+    var sb = strings.Builder.init(t.allocator);
     defer sb.deinit();
 
     _ = try sb.writeString("task_timeout=");
@@ -202,15 +202,15 @@ test "stdgo integration: strings.Builder + time.parseDuration + slices.sort" {
     _ = try sb.writeString(";retry_interval=500ms");
 
     // 2. Parse out durations
-    const kv_pairs = try strings.split(testing.allocator, sb.string(), ";");
-    defer strings.freeSplit(testing.allocator, kv_pairs);
-    try testing.expectEqual(@as(usize, 2), kv_pairs.len);
+    const kv_pairs = try strings.split(t.allocator, sb.string(), ";");
+    defer strings.freeSplit(t.allocator, kv_pairs);
+    try t.expectEqual(@as(usize, 2), kv_pairs.len);
 
     const d1 = try time.parseDuration(strings.trimPrefix(kv_pairs[0], "task_timeout="));
-    try testing.expectEqual(@as(i64, 150), @divTrunc(d1.milliseconds(), 1000));
+    try t.expectEqual(@as(i64, 150), @divTrunc(d1.milliseconds(), 1000));
 
     const d2 = try time.parseDuration(strings.trimPrefix(kv_pairs[1], "retry_interval="));
-    try testing.expectEqual(@as(i64, 500), d2.milliseconds());
+    try t.expectEqual(@as(i64, 500), d2.milliseconds());
 
     // 3. Sort slice
     var dur_array = [_]i64{ d1.milliseconds(), d2.milliseconds(), 100 };
@@ -219,30 +219,30 @@ test "stdgo integration: strings.Builder + time.parseDuration + slices.sort" {
             return a < b;
         }
     }.less);
-    try testing.expectEqualSlices(i64, &[_]i64{ 100, 500, 150000 }, &dur_array);
+    try t.expectEqualSlices(i64, &[_]i64{ 100, 500, 150000 }, &dur_array);
 }
 
 test "stdgo integration: base64 + hex encoding" {
-    const testing = std.testing;
+    const t = std.testing;
 
     const data = "Go standard library features in Zig 0.17!";
-    const b64 = try encoding.base64.std_encoding.encodeToString(testing.allocator, data);
-    defer testing.allocator.free(b64);
+    const b64 = try encoding.base64.std_encoding.encodeToString(t.allocator, data);
+    defer t.allocator.free(b64);
 
-    const hex_encoded = try encoding.hex.encodeToString(testing.allocator, b64);
-    defer testing.allocator.free(hex_encoded);
+    const hex_encoded = try encoding.hex.encodeToString(t.allocator, b64);
+    defer t.allocator.free(hex_encoded);
 
-    const hex_decoded = try encoding.hex.decodeString(testing.allocator, hex_encoded);
-    defer testing.allocator.free(hex_decoded);
+    const hex_decoded = try encoding.hex.decodeString(t.allocator, hex_encoded);
+    defer t.allocator.free(hex_decoded);
 
-    const original = try encoding.base64.std_encoding.decodeString(testing.allocator, hex_decoded);
-    defer testing.allocator.free(original);
+    const original = try encoding.base64.std_encoding.decodeString(t.allocator, hex_decoded);
+    defer t.allocator.free(original);
 
-    try testing.expectEqualStrings(data, original);
+    try t.expectEqualStrings(data, original);
 }
 
 test "stdgo integration: sync.Pool + math.rand" {
-    const testing = std.testing;
+    const t = std.testing;
 
     const BufferHelper = struct {
         fn create(allocator: std.mem.Allocator) std.mem.Allocator.Error!*bytes.Buffer {
@@ -257,7 +257,7 @@ test "stdgo integration: sync.Pool + math.rand" {
         }
     };
 
-    var pool = sync.Pool(bytes.Buffer).init(testing.allocator, BufferHelper.create);
+    var pool = sync.Pool(bytes.Buffer).init(t.allocator, BufferHelper.create);
     defer pool.deinit(BufferHelper.destroy);
 
     var r = math.rand.Rand.init(999);
@@ -268,16 +268,16 @@ test "stdgo integration: sync.Pool + math.rand" {
     const num_str = try std.fmt.bufPrint(&num_buf, "{d}", .{r.intn(1000)});
     _ = try b.write(num_str);
 
-    try testing.expect(b.len() > 15);
+    try t.expect(b.len() > 15);
     b.reset();
     pool.put(b);
 }
 
 test "stdgo integration: net.http Request and Header" {
-    const testing = std.testing;
+    const t = std.testing;
 
     var req = try net.http.newRequest(
-        testing.allocator,
+        t.allocator,
         .POST,
         "http://127.0.0.1:8080/api/login",
         "{\"user\":\"admin\"}",
@@ -287,10 +287,10 @@ test "stdgo integration: net.http Request and Header" {
     try req.setHeader("Content-Type", "application/json");
     try req.setHeader("Authorization", "Bearer token123");
 
-    try testing.expectEqualStrings("application/json", req.header.get("content-type").?);
-    try testing.expectEqualStrings("Bearer token123", req.header.get("authorization").?);
-    try testing.expectEqualStrings("16", req.header.get("content-length").?);
-    try testing.expectEqual(net.http.StatusOK, .ok);
+    try t.expectEqualStrings("application/json", req.header.get("content-type").?);
+    try t.expectEqualStrings("Bearer token123", req.header.get("authorization").?);
+    try t.expectEqualStrings("16", req.header.get("content-length").?);
+    try t.expectEqual(net.http.StatusOK, .ok);
 }
 
 fn mockHttpServerThread(std_io: std.Io, server: *std.Io.net.Server) void {
@@ -326,9 +326,9 @@ fn mockHttpServerThread(std_io: std.Io, server: *std.Io.net.Server) void {
 }
 
 test "stdgo integration: net.http real TCP loopback round-trip" {
-    const testing = std.testing;
+    const t = std.testing;
 
-    const std_io = testing.io;
+    const std_io = t.io;
 
     const bind_addr = try std.Io.net.IpAddress.parseIp4("127.0.0.1", 0);
     var server = try bind_addr.listen(std_io, .{ .reuse_address = true });
@@ -342,51 +342,19 @@ test "stdgo integration: net.http real TCP loopback round-trip" {
     var url_buf: [64]u8 = undefined;
     const url = try std.fmt.bufPrint(&url_buf, "http://127.0.0.1:{d}/hello", .{actual_port});
 
-    var resp = try net.http.get(testing.allocator, std_io, url);
+    var resp = try net.http.get(t.allocator, std_io, url);
     defer resp.close();
 
-    try testing.expectEqual(net.http.StatusOK, resp.status);
-    try testing.expectEqual(@as(u16, 200), resp.status_code);
-    try testing.expectEqualStrings("text/plain", resp.header.get("content-type").?);
+    try t.expectEqual(net.http.StatusOK, resp.status);
+    try t.expectEqual(@as(u16, 200), resp.status_code);
+    try t.expectEqualStrings("text/plain", resp.header.get("content-type").?);
 
     const body = try resp.readAllAlloc(1024);
-    defer testing.allocator.free(body);
+    defer t.allocator.free(body);
 
-    try testing.expectEqualStrings("Hello, stdgo!", body);
+    try t.expectEqualStrings("Hello, stdgo!", body);
 }
 
 test {
     std.testing.refAllDecls(@This());
-    _ = io;
-    _ = bytes;
-    _ = strings;
-    _ = encoding;
-    _ = path;
-    _ = net;
-    _ = archive;
-    _ = compress;
-    _ = regexp;
-    _ = flag;
-    _ = text;
-    _ = sync;
-    _ = time;
-    _ = container;
-    _ = slices;
-    _ = maps;
-    _ = hash;
-    _ = crypto;
-    _ = math;
-    _ = mime;
-    _ = log;
-    _ = os;
-    _ = html;
-    _ = strconv;
-    _ = database;
-    _ = bufio;
-    _ = unicode;
-    _ = expvar;
-    _ = index;
-    _ = testing_pkg;
-    _ = image;
-    _ = debug;
 }

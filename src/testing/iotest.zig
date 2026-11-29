@@ -245,6 +245,60 @@ test "iotest OneByteReader and HalfReader" {
     try testing.expectEqualStrings(msg[0..n2], buf2[0..n2]);
 }
 
+/// Errors returned by `testReader` when a `std.Io.Reader` violates the Reader contract
+/// or produces bytes that do not match the expected content.
+pub const TestReaderError = error{
+    /// A zero-length read returned a non-zero byte count.
+    ZeroReadReturnedData,
+    /// Reading again after reaching EOF returned data instead of 0.
+    DataAfterEof,
+    /// The complete byte sequence read did not match `expected`.
+    ContentMismatch,
+};
+
+/// Tests that `r` behaves correctly as a `std.Io.Reader` and yields exactly `expected`
+/// (equivalent to Go's `iotest.TestReader`).
+///
+/// Exercises zero-length reads, varying short buffer sizes (1, 3, 7, 64 bytes), and
+/// repeated reads after EOF.
+pub fn testReader(
+    allocator: std.mem.Allocator,
+    r: *std.Io.Reader,
+    expected: []const u8,
+) (TestReaderError || std.Io.Reader.Error || std.mem.Allocator.Error)!void {
+    // 1. A zero-byte read must return 0 without consuming data.
+    var empty: [0]u8 = .{};
+    if (try r.readSliceShort(&empty) != 0) {
+        return error.ZeroReadReturnedData;
+    }
+
+    // 2. Read through EOF using alternating small chunk sizes.
+    var collected = std.ArrayList(u8).empty;
+    defer collected.deinit(allocator);
+
+    const chunk_sizes = [_]usize{ 1, 3, 7, 64 };
+    var scratch: [64]u8 = undefined;
+    var step: usize = 0;
+
+    while (true) : (step += 1) {
+        const size = chunk_sizes[step % chunk_sizes.len];
+        const n = try r.readSliceShort(scratch[0..size]);
+        if (n == 0) break;
+        try collected.appendSlice(allocator, scratch[0..n]);
+    }
+
+    // 3. Subsequent reads after EOF must continue returning 0.
+    for (0..2) |_| {
+        if (try r.readSliceShort(scratch[0..8]) != 0) {
+            return error.DataAfterEof;
+        }
+    }
+
+    if (!std.mem.eql(u8, collected.items, expected)) {
+        return error.ContentMismatch;
+    }
+}
+
 test "iotest TimeoutReader and TruncateWriter" {
     const testing = std.testing;
 
@@ -286,4 +340,22 @@ test "iotest TimeoutReader and TruncateWriter" {
     var zdst = std.Io.Writer.fixed(&zbuf);
     try testing.expectEqual(@as(usize, 0), try obr_zero.reader().stream(&zdst, .limited(0)));
     try testing.expectEqual(@as(usize, 0), try hr_zero.reader().stream(&zdst, .limited(0)));
+}
+
+test "iotest testReader" {
+    const testing = std.testing;
+    const payload = "The quick brown fox jumps over the lazy dog 0123456789!";
+
+    // Standard fixed reader
+    var r1 = std.Io.Reader.fixed(payload);
+    try testReader(testing.allocator, &r1, payload);
+
+    // OneByteReader wrapping fixed reader
+    var src = std.Io.Reader.fixed(payload);
+    var obr = OneByteReader.init(&src);
+    try testReader(testing.allocator, obr.reader(), payload);
+
+    // ContentMismatch detection
+    var r2 = std.Io.Reader.fixed("actual");
+    try testing.expectError(error.ContentMismatch, testReader(testing.allocator, &r2, "expected"));
 }

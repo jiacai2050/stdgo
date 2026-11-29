@@ -4,7 +4,4 @@ pub const bits = @import("math/bits.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = rand;
-    _ = big;
-    _ = bits;
 }

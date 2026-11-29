@@ -7,5 +7,4 @@ pub const Error = flag.Error;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = flag;
 }

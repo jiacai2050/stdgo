@@ -88,6 +88,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "dwarf-plan9-suite", .file = "examples/dwarf_plan9_suite.zig" },
         .{ .name = "core-foundations-suite", .file = "examples/core_foundations_suite.zig" },
         .{ .name = "extended-suite", .file = "examples/extended_suite.zig" },
+        .{ .name = "bench", .file = "examples/bench.zig" },
     };
 
     const run_all_step = b.step("run-examples", "Run all examples");

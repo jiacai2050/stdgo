@@ -63,8 +63,6 @@ pub fn sendMail(
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = auth;
-    _ = client;
 }
 
 test "smtp client and mock server workflow with PLAIN auth" {

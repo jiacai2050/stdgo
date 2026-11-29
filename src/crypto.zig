@@ -4,7 +4,4 @@ pub const hmac = @import("crypto/hmac.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = md5;
-    _ = sha256;
-    _ = hmac;
 }

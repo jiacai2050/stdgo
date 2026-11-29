@@ -6,9 +6,4 @@ pub const dwarf = @import("debug/dwarf.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = elf;
-    _ = macho;
-    _ = pe;
-    _ = plan9obj;
-    _ = dwarf;
 }

@@ -35,9 +35,6 @@ pub const simpleFold = letter.simpleFold;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = utf8;
-    _ = utf16;
-    _ = letter;
 }
 
 test "unicode classification: isLetter, isDigit, isSpace, isPunct" {

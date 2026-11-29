@@ -6,9 +6,4 @@ pub const bzip2 = @import("compress/bzip2.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = gzip;
-    _ = zlib;
-    _ = flate;
-    _ = lzw;
-    _ = bzip2;
 }

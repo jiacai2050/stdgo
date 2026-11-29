@@ -9,6 +9,4 @@ pub const Writer = writer.Writer;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = reader;
-    _ = writer;
 }

@@ -1,96 +1,96 @@
-# 超时与 deadline：实现边界及 Go 对照
+# Timeouts and Deadlines: Implementation Boundaries and Go Comparison
 
-本文记录当前 stdgo 的超时行为与实现边界，便于选择接口并明确超时后的资源状态。文中的“Go”对照项以 Go 标准库公开接口为准；`semaphore` 和 `rate` 分别对照 `golang.org/x/sync/semaphore` 和 `golang.org/x/time/rate`。Go 的第三方实现与数据库驱动同样需要应用配合检查取消，不能将 Go 的 context 理解为可强制中断任意代码。
+This document describes stdgo's current timeout behavior and implementation boundaries so you can pick the right APIs and understand resource state after a timeout. References to "Go" refer to the Go standard library's public APIs; `semaphore` and `rate` correspond to `golang.org/x/sync/semaphore` and `golang.org/x/time/rate`, respectively. As in Go, third-party implementations and database drivers still require cooperative cancellation checks—Go's `context` does not forcibly interrupt arbitrary code either.
 
-## 总体边界
+## General Boundaries
 
-- `stdgo.io.Deadline` 表示 `.none` 或 `.awake` 单调时钟上的绝对时间，不是取消信号；调用方若需跨层共享时间预算，必须显式传递同一个实例。它不提供自动到期广播或上下文树。
-- 超时属于协作式机制。依赖并发任务的操作在返回前会先取消并等待任务退出，以保护借用的缓冲区与连接。若底层 I/O 后端或调用方传入的 reader 不响应取消，返回时间可能晚于 deadline。若并发任务创建失败，操作会直接返回启动错误。
-- 超时不代表操作完全未发生。网络写入可能已发送了部分前缀；数据库写入或事务提交在超时后的实际状态可能需要调用方进一步确认。当读取完成与超时同时发生时，已完成的读取结果优先返回。
-- `Deadline.after(io, .zero)` 表示立即到期；多数可选 timeout 配置的零值或负值表示不设超时。HTTP 的 `timeout_ns` 若非空则优先于 `timeout`，即便其值为 0。
+- `stdgo.io.Deadline` represents either `.none` or an absolute timestamp on the `.awake` monotonic clock. It is not a cancellation signal; callers that want to share a time budget across layers must pass the same instance explicitly. It does not provide automatic expiration broadcast or a context tree.
+- Timeouts are cooperative. Operations that rely on concurrent tasks cancel those tasks and wait for them to exit before returning, protecting borrowed buffers and connections. If the underlying I/O backend or a caller-provided reader ignores cancellation, the call may return past the deadline. If spawning the concurrent task fails, the operation returns the spawn error directly.
+- A timeout does not mean the operation had no effect. A network write may have already transmitted a prefix; after a database write or transaction commit times out, the caller may need to verify the actual state. When a read completes at the same time as a timeout, the completed read result takes precedence.
+- `Deadline.after(io, .zero)` expires immediately; for most optional timeout fields, a zero or negative value disables the timeout. In HTTP, a non-null `timeout_ns` takes precedence over `timeout`, even when set to `0`.
 
-### 时钟源与 .awake 语义
+### Clock Sources and `.awake` Semantics
 
-`stdgo.io.Deadline` 内部统一基于 Zig 0.17 的 `std.Io.Clock.awake` 时钟。Zig 0.17 提供的各时钟源对比与底层实现映射如下：
+`stdgo.io.Deadline` is built consistently on Zig 0.17's `std.Io.Clock.awake` clock. The available Zig 0.17 clock sources and their underlying platform mappings compare as follows:
 
-| 时钟源 (`std.Io.Clock`) | 底层实现 (Linux / macOS) | 允许跳变/回退 | 计算系统休眠时间 | 典型适用场景 |
+| Clock Source (`std.Io.Clock`) | Underlying Implementation (Linux / macOS) | Jumps / Steps Allowed | Counts System Sleep | Typical Use Cases |
 | :--- | :--- | :--- | :--- | :--- |
-| **`.real`** | `CLOCK_REALTIME` | **是**（NTP 突变、人工调时间） | 是 | 日历、日志时间戳、展示用时间 |
-| **`.awake`** | `CLOCK_MONOTONIC` / `CLOCK_UPTIME_RAW` | **否**（严格单调递增） | **否**（休眠期间时钟暂停） | **I/O 超时、RPC 截止期、锁等待、耗时度量** |
-| **`.boot`** | `CLOCK_BOOTTIME` / `CLOCK_MONOTONIC_RAW` | **否**（严格单调递增） | **是**（开机以来的绝对时长） | 机器在线运行时间（Uptime）、外部长周期任务对齐 |
-| **`.cpu_process`** / **`.cpu_thread`** | 进程 / 线程 CPU 时间 | 否 | 否 | CPU Profiling、算力消耗统计 |
+| **`.real`** | `CLOCK_REALTIME` | **Yes** (NTP steps, manual clock changes) | Yes | Calendar dates, log timestamps, display time |
+| **`.awake`** | `CLOCK_MONOTONIC` / `CLOCK_UPTIME_RAW` | **No** (strictly monotonic) | **No** (paused during sleep) | **I/O timeouts, RPC deadlines, lock waits, elapsed-time measurement** |
+| **`.boot`** | `CLOCK_BOOTTIME` / `CLOCK_MONOTONIC_RAW` | **No** (strictly monotonic) | **Yes** (absolute time since boot) | System uptime, aligning long-running external tasks |
+| **`.cpu_process`** / **`.cpu_thread`** | Process / thread CPU time | No | No | CPU profiling, compute usage accounting |
 
-- **系统映射与特性**：
-  - Linux 对应 `CLOCK_MONOTONIC`；macOS 对应 `CLOCK_UPTIME_RAW`。
-  - **严格单调递增**：不受管理员调整系统时间、闰秒修正或 NTP 步进同步等墙钟跳变的影响，采样差值始终非负。
-  - **排除系统挂起时间**：意在仅度量系统处于唤醒（awake）状态下的时间。系统处于休眠或待机挂起状态时，该时钟会暂停走动（与计算开机总时长的 `.boot` / `CLOCK_BOOTTIME` 不同）。
-- **与 `.real` / `.boot` 对比**：
-  - `.real`（`CLOCK_REALTIME`）：易受外部校时大幅突变影响，若用来计算超时，会导致请求在校时瞬间误报超时或无限挂起，严禁用于超时与耗时统计。
-  - `.boot`（`CLOCK_BOOTTIME`）：包含休眠时间，适合机器总运行时间统计。但用于超时预算时，会导致笔记本合盖休眠数小时唤醒后，所有等待中的 I/O 请求在开盖瞬间全部因超时失败。
-- **选择理由**：
-  - 超时本质上是“活跃计算与网络 I/O 的有效时间预算”。使用 `.awake` 可确保系统休眠期间不消耗宝贵的超时额度，唤醒后依然保有预期的剩余等待时间。
-  - 与 Zig 0.17 原生并发与网络原语（如 `std.Io.Timeout`、`std.Io.Event.waitTimeout`）的时钟基准完全一致。
+- **Platform mapping and properties**:
+  - Maps to `CLOCK_MONOTONIC` on Linux and `CLOCK_UPTIME_RAW` on macOS.
+  - **Strictly monotonic**: Unaffected by wall-clock jumps from manual clock changes, leap-second adjustments, or NTP step syncs; elapsed deltas are always non-negative.
+  - **Excludes system suspend time**: Measures only time spent while the system is awake. While the machine is asleep or suspended, this clock pauses (unlike `.boot` / `CLOCK_BOOTTIME`, which tracks total time since boot).
+- **Comparison with `.real` and `.boot`**:
+  - `.real` (`CLOCK_REALTIME`): Vulnerable to large external clock adjustments. Using it for timeouts can cause spurious immediate timeouts or indefinite hangs during clock steps; never use it for timeouts or duration measurement.
+  - `.boot` (`CLOCK_BOOTTIME`): Includes sleep time, which is appropriate for total uptime tracking. Used for timeout budgets, however, closing a laptop for a few hours and waking it would cause every in-flight I/O request to time out immediately on wake.
+- **Rationale**:
+  - A timeout represents an active time budget for computation and network I/O. Using `.awake` ensures system sleep does not burn through that budget, preserving the expected remaining wait time after wake.
+  - Matches the clock basis used by Zig 0.17's native concurrency and networking primitives (such as `std.Io.Timeout` and `std.Io.Event.waitTimeout`).
 
-## 与 Go 对照
+## Comparison with Go
 
-| 场景 | stdgo | Go | 当前差异和限制 |
+| Area | stdgo | Go | Current Differences and Limitations |
 | --- | --- | --- | --- |
-| 取消与期限 | 显式传递 `Deadline`；任务取消由 `std.Io.Future` / `Group` 管理 | `context.Context` 组合了取消与期限 | stdgo 不会自动向下层透传 deadline，也没有 context 到期广播机制。 |
-| TCP 拨号 | `Dialer.timeout`、`Dialer.deadline` 与单次调用的 deadline 取最早值 | `net.Dialer.Timeout`、`Deadline` 和 `DialContext` | stdgo 的 DNS 解析与连接限时依赖后端协作；HTTP transport 暂未提供独立的 DNS 或 connect 超时配置。 |
-| TCP 读写 | `Conn.readDeadline` / `writeDeadline` 按次传入期限 | `net.Conn.SetDeadline`、`SetReadDeadline`、`SetWriteDeadline` | stdgo 不设连接级的持久期限，无法通过设置新期限修改正在等待的调用；写入报错时不会同时返回部分写入的字节数。 |
-| 接收连接 | `Listener.accept` 不接收期限 | `net.TCPListener.SetDeadline` | stdgo 的 accept 操作不支持指定 deadline。 |
-| UDP | `UDPConn` 支持 `readFromDeadline`、`readDeadline` 以及连接目标的 `writeDeadline` | `net.PacketConn` 和 UDP 连接支持设置读写期限 | stdgo 的 `PacketConn` 接口未提供带期限的方法，`writeTo` 不支持 deadline；转换为通用 `Conn` 后也不暴露底层期限回调。 |
-| 独立 DNS 查询 | `Resolver.timeout` 控制单次查询的预算 | `net.Resolver` 查询方法接收 `context.Context` | stdgo 查询方法无显式 deadline 参数；`lookupIP` 依次查询 A 与 AAAA 记录，共用同一份超时预算。 |
-| HTTP 请求总期限 | `Client.timeout` / `timeout_ns` 与 `Client.do` 的 deadline 取较早值，覆盖重定向及 body 读取 | `http.Client.Timeout`、请求级 context | 两者均取决于具体 transport 实现；stdgo 无法强制打断自定义 RoundTripper 或非协作式 body reader。 |
-| HTTP 阶段期限 | 支持 TLS 握手、响应头等待、`100-continue` 等待和空闲连接回收期限 | `http.Transport` 提供对应配置；支持通过 `DialContext` 定制拨号 | stdgo 没有 transport 级的自定义 dialer 或独立的 DNS/connect 期限；各阶段期限均受请求总期限约束。 |
-| SQL 查询与池等待 | `DB`、`Conn`、`Stmt`、`Rows` 接收 deadline；SQLite 驱动与连接池支持期限检查 | `database/sql` 的 `*Context` 方法接收 context | 执行前会检查任务取消与期限是否超期；执行中是否支持打断取决于具体 driver 实现（如 SQLite 支持虚拟机执行中断）。与 Go 一致，驱动若未实现中断机制则尽力而为执行。 |
-| SQL 事务 | `begin`、单次操作、`commit` 和 `rollback` 分别接收期限 | `BeginTx` 传入的 context 贯穿整个事务；取消后自动回滚 | stdgo 不继承 `begin` 的期限，也不会自动回滚；调用前超时的事务仍由调用方持有，须显式清理。 |
-| semaphore / rate | `Weighted.acquire` 和 `Limiter.waitN` 接收 deadline | 对应 Go 扩展包的等待方法接收 context | stdgo 的等待包含锁竞争与退出清理，不能作为严格的完成时间上限；rate limiter 取消预约时不保证始终能退还全部 token。 |
-| 子进程 | `Cmd.run(io)` 等待进程退出；等待期间推迟处理任务取消 | `exec.CommandContext` 默认在 context 结束时向进程发送 Kill 信号 | stdgo 目前不提供等价的执行超时强制终止；等待过程中的取消需等待子进程退出后处理。 |
+| Cancellation & deadlines | Pass `Deadline` explicitly; task cancellation is managed via `std.Io.Future` / `Group` | `context.Context` combines cancellation and deadlines | stdgo does not automatically propagate deadlines down the call stack and has no context expiration broadcast. |
+| TCP dialing | Earliest of `Dialer.timeout`, `Dialer.deadline`, and the per-call deadline | `net.Dialer.Timeout`, `Deadline`, and `DialContext` | DNS resolution and connect deadlines in stdgo rely on backend cooperation; HTTP transport does not yet expose separate DNS or connect timeout settings. |
+| TCP read/write | Per-call deadlines via `Conn.readDeadline` / `writeDeadline` | `net.Conn.SetDeadline`, `SetReadDeadline`, `SetWriteDeadline` | stdgo has no persistent connection-level deadlines, so you cannot alter an in-flight call by updating a deadline; failed writes do not return a partial byte count. |
+| Accepting connections | `Listener.accept` does not take a deadline | `net.TCPListener.SetDeadline` | `accept` in stdgo does not support deadlines. |
+| UDP | `UDPConn` supports `readFromDeadline`, `readDeadline`, and `writeDeadline` (for connected sockets) | `net.PacketConn` and UDP connections support read/write deadlines | stdgo's `PacketConn` interface has no deadline-aware methods, `writeTo` does not support deadlines, and wrapping as a generic `Conn` does not expose underlying deadline hooks. |
+| Standalone DNS lookup | `Resolver.timeout` bounds a single lookup | `net.Resolver` lookup methods accept `context.Context` | stdgo lookup methods do not take an explicit deadline parameter; `lookupIP` queries A and AAAA records sequentially under the same timeout budget. |
+| Total HTTP request deadline | Earlier of `Client.timeout` / `timeout_ns` and `Client.do`'s deadline; covers redirects and body reads | `http.Client.Timeout` and per-request context | Both depend on the transport implementation; stdgo cannot forcibly interrupt custom `RoundTripper` implementations or non-cooperative body readers. |
+| HTTP phase deadlines | Supports deadlines for TLS handshake, response headers, `100-continue` wait, and idle connection reaping | `http.Transport` provides matching knobs and custom dialing via `DialContext` | stdgo has no transport-level custom dialer or separate DNS/connect deadlines; all phase deadlines are bounded by the overall request deadline. |
+| SQL queries & pool wait | `DB`, `Conn`, `Stmt`, and `Rows` accept a deadline; the SQLite driver and connection pool check deadlines | `database/sql` `*Context` methods accept a context | Task cancellation and deadline expiration are checked before execution; mid-execution interruption depends on the driver (e.g., SQLite supports VM interruption). As in Go, drivers without interruption hooks run best-effort. |
+| SQL transactions | `begin`, individual operations, `commit`, and `rollback` each take their own deadline | The context passed to `BeginTx` governs the whole transaction and triggers automatic rollback on cancellation | stdgo does not inherit `begin`'s deadline and does not roll back automatically; if a deadline has already expired before a call, the caller still owns the transaction and must clean it up explicitly. |
+| `semaphore` / `rate` | `Weighted.acquire` and `Limiter.waitN` accept a deadline | Corresponding Go extension wait methods accept a context | Waiting in stdgo includes lock contention and exit cleanup, so a deadline is not a hard upper bound on return time; cancelling a rate limiter reservation is not guaranteed to restore all tokens. |
+| Subprocesses | `Cmd.run(io)` waits for process exit; task cancellation is deferred while waiting | `exec.CommandContext` sends a kill signal to the process when the context ends | stdgo does not currently kill subprocesses on timeout; cancellation during wait is handled only after the child exits. |
 
-## 网络和 DNS
+## Networking and DNS
 
-TCP、UDP 和 HTTP 操作均使用注入的 `std.Io`。带有期限的网络操作可能启动内部并发任务；若任务完成与超时发生竞争，已完成的网络读写无法撤销。UDP 限时接收可能在取走数据报后才返回超时；限时发送返回超时也不代表数据报未发出。
+TCP, UDP, and HTTP operations all use the injected `std.Io`. Network operations with a deadline may spawn internal concurrent tasks; if task completion races with a timeout, an already-completed network read or write cannot be undone. A timed UDP receive may return a timeout after having already dequeued a datagram, and a timed send returning a timeout does not guarantee the datagram was not transmitted.
 
-`net.pipe` 采用内存队列，在等待数据或空间时通过轮询检查期限。它并非内核 socket，长期等待会产生调度与 CPU 开销。创建 pipe 时传入的 `io` 必须存活至两端均关闭。
+`net.pipe` uses an in-memory queue and polls to check deadlines while waiting for data or buffer space. It is not a kernel socket, so long waits incur scheduling and CPU overhead. The `io` passed when creating the pipe must remain alive until both ends are closed.
 
-独立 `Resolver` 的 A 和 AAAA 记录查询共享同一份预算。若 A 记录查询成功但后续 AAAA 查询超时，`lookupIP` 会返回超时错误，放弃已取得的 A 记录。HTTP 客户端拨号使用的是注入 I/O 后端的主机名解析，不读取该 `Resolver.timeout` 配置。
+In the standalone `Resolver`, A and AAAA lookups share a single timeout budget. If the A query succeeds but the subsequent AAAA query times out, `lookupIP` returns a timeout error and discards the A records. The HTTP client uses hostname resolution from the injected I/O backend when dialing and does not consult `Resolver.timeout`.
 
-### 平台限制（Windows / Zig 0.17.0）
+### Platform Limitations (Windows / Zig 0.17.0)
 
-- **Linux / macOS**：底层基于 epoll/io_uring/kqueue 的 `std.Io.Threaded` 引擎完整支持套接字 deadline 中断与请求超时取消，全部通过竞态与集成测试。
-- **Windows**：Zig 0.17.0 标准库中 `lib/std/Io/Threaded.zig` 的 `batchDrainSubmittedWindows` 在处理套接字读写超时取消时存在 upstream bug（尝试从已置为 `.unused` 的联合体读取 `.submission` 触发 safety panic）。因此在 Windows 平台上，带期限的 Socket 读取/写入以及 HTTP 客户端超时中断机制暂不稳定，等待 Zig 上游修复。
+- **Linux / macOS**: The `std.Io.Threaded` engine backed by epoll/io_uring/kqueue fully supports socket deadline interruption and request timeout cancellation, passing all race and integration tests.
+- **Windows**: `batchDrainSubmittedWindows` in Zig 0.17.0's standard library (`lib/std/Io/Threaded.zig`) has an upstream bug when cancelling timed socket reads/writes (reading `.submission` from a union already set to `.unused`, triggering a safety panic). As a result, deadline-bounded socket I/O and HTTP client timeout cancellation are currently unstable on Windows pending an upstream Zig fix.
 
-相关实现：[TCP 和 pipe](../src/net/conn.zig)、[UDP](../src/net/udp.zig)、[DNS](../src/net/dns.zig)、[拨号](../src/net/connect.zig)、[socket 等待](../src/net/io_util.zig)。
+Related implementations: [TCP and pipe](../src/net/conn.zig), [UDP](../src/net/udp.zig), [DNS](../src/net/dns.zig), [dialing](../src/net/connect.zig), [socket wait utilities](../src/net/io_util.zig).
 
 ## HTTP
 
-内置客户端的请求总期限从发起时开始计算，重定向及响应 body 读取共享该预算。`response_header_timeout` 从完整发送请求 body 后开始计时，不覆盖响应 body 读取；TLS 握手期限仅在握手阶段生效。目前没有单独的 body 空闲读取超时或请求体分段写入超时，需统一通过请求总期限控制。
+The built-in client's overall request deadline starts when the request is initiated and is shared across redirects and response body reads. `response_header_timeout` starts after the request body has been fully sent and does not cover reading the response body; the TLS handshake deadline applies only to the handshake phase. There is currently no separate body idle-read timeout or chunked request-body write timeout—control these via the overall request deadline.
 
-`expect_continue_timeout` 为零、负值或未设置时，客户端会直接发送 body；若在等待期间收到了最终响应，则不再发送 body。等待到期意味着继续发送 body，并非请求失败。响应 `std.Io.Reader` 消费内部已缓冲的数据时，无需再次调用底层套接字，因此读取已缓存数据时不一定会重新检查 deadline。
+When `expect_continue_timeout` is zero, negative, or unset, the client sends the request body immediately. If a final response arrives while waiting for `100-continue`, the body is not sent. Letting the wait expire proceeds with sending the body rather than failing the request. When the response `std.Io.Reader` consumes bytes already buffered internally, it does not invoke the underlying socket, so reading buffered data may not re-check the deadline.
 
-空闲连接超时由后台任务主动回收。启用该配置后，`Transport` 从首次发起请求至 `deinit` 必须保持稳定的内存地址，且注入的 `io` 必须支持并发任务。当前代理连接不进入该连接池。自定义 RoundTripper 虽会接收 deadline 参数，但需自行实现期限控制；调用方传入的 body reader 也需配合响应取消。
+Idle connection timeouts are enforced proactively by a background task. When enabled, `Transport` must keep a stable memory address from the first request until `deinit`, and the injected `io` must support concurrent tasks. Proxy connections are not currently pooled. Custom `RoundTripper` implementations receive the deadline parameter but must enforce it themselves; caller-supplied body readers must likewise cooperate with cancellation.
 
-相关实现：[client](../src/net/http/client.zig)、[transport](../src/net/http/transport.zig)、[连接池](../src/net/http/pool.zig)、[响应 body](../src/net/http/response.zig)。
+Related implementations: [client](../src/net/http/client.zig), [transport](../src/net/http/transport.zig), [connection pool](../src/net/http/pool.zig), [response body](../src/net/http/response.zig).
 
-## SQL 和事务
+## SQL and Transactions
 
-SQLite 在虚拟机（VM）执行期间通过 progress handler 大约每 1000 条指令检查一次期限与取消信号。打开数据库、文件系统 I/O、获取锁或其他未触发 progress handler 的操作可能在超过期限后才返回；耗时极短的操作也可能在检查间隙完成。连接池的条件等待支持 deadline，但获取互斥锁的过程仍可能引入延迟。
+During SQLite virtual machine (VM) execution, a progress handler checks the deadline and cancellation signal roughly every 1,000 instructions. Opening a database, filesystem I/O, lock acquisition, or other operations that do not trigger the progress handler may return past the deadline; very short operations may also finish between checks. Connection pool condition waits honor deadlines, though mutex acquisition can still introduce delay.
 
-事务中的每个操作使用独立传入的期限；调用方若需统一预算，应复用同一个绝对 deadline。若在调用 `commit` 或 `rollback` 前发现期限已过，事务仍归调用方所有，此时可调用 `rollback(.none)` 清理连接。若驱动执行回调后返回错误，事务会被消费，连接会被直接丢弃，避免将状态未知的连接归还至连接池。
+Each operation in a transaction takes its own deadline; to enforce a shared budget, reuse the same absolute `Deadline` instance. If a deadline has already expired before `commit` or `rollback` is called, the caller still owns the transaction and can call `rollback(.none)` to clean up the connection. If the driver returns an error after executing the callback, the transaction is consumed and the connection is discarded outright to avoid returning a connection in an unknown state to the pool.
 
-相关实现：[数据库池和事务](../src/database/sql.zig)、[驱动接口](../src/database/sql/driver.zig)、[SQLite 驱动](../src/database/sql/sqlite.zig)。
+Related implementations: [database pool and transactions](../src/database/sql.zig), [driver interface](../src/database/sql/driver.zig), [SQLite driver](../src/database/sql/sqlite.zig).
 
-## 同步和限流
+## Synchronization and Rate Limiting
 
-在 `Weighted` 信号量等待中，若授权与超时同时发生，可能优先返回成功；获取内部锁与取消后的队列清理也可能晚于 deadline。`Limiter` 限流器在取消预约时会结合后续预约与限流配置变更做出判断，因此不保证每次都能退还全部额度。
+In `Weighted` semaphore waits, if a grant and a timeout occur simultaneously, the call may return success; acquiring internal locks and cleaning up the wait queue after cancellation can also extend past the deadline. When cancelling a `Limiter` reservation, the limiter accounts for subsequent reservations and configuration changes, so it is not guaranteed to return all reserved tokens.
 
-相关实现：[semaphore](../src/sync/semaphore.zig)、[rate limiter](../src/time/rate.zig)、[子进程](../src/os/exec.zig)。
+Related implementations: [semaphore](../src/sync/semaphore.zig), [rate limiter](../src/time/rate.zig), [subprocesses](../src/os/exec.zig).
 
-## Go 接口参考
+## Go API References
 
-- [net.Conn 和 net.Dialer](https://pkg.go.dev/net)
-- [net/http Client 和 Transport](https://pkg.go.dev/net/http)
-- [database/sql](https://pkg.go.dev/database/sql) 和 [driver](https://pkg.go.dev/database/sql/driver)
+- [net.Conn and net.Dialer](https://pkg.go.dev/net)
+- [net/http Client and Transport](https://pkg.go.dev/net/http)
+- [database/sql](https://pkg.go.dev/database/sql) and [driver](https://pkg.go.dev/database/sql/driver)
 - [os/exec](https://pkg.go.dev/os/exec)
-- [x/sync/semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) 和 [x/time/rate](https://pkg.go.dev/golang.org/x/time/rate)
+- [x/sync/semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) and [x/time/rate](https://pkg.go.dev/golang.org/x/time/rate)

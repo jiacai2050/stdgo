@@ -3,5 +3,4 @@ pub const suffixarray = @import("index/suffixarray.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = suffixarray;
 }

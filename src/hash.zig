@@ -10,9 +10,4 @@ pub const Hash64 = hash.Hash64;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = hash;
-    _ = crc32;
-    _ = crc64;
-    _ = adler32;
-    _ = fnv;
 }

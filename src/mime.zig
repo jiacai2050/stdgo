@@ -10,7 +10,4 @@ pub const MediaType = mediatype.MediaType;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = multipart;
-    _ = mediatype;
-    _ = quotedprintable;
 }

@@ -8,7 +8,4 @@ pub const List = list.List;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = ring;
-    _ = heap;
-    _ = list;
 }

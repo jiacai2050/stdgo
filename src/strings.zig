@@ -17,13 +17,13 @@ const unicode_letter = @import("unicode/letter.zig");
 const utf8 = @import("unicode/utf8.zig");
 const Allocator = std.mem.Allocator;
 
-const builder_mod = @import("strings/builder.zig");
-const reader_mod = @import("strings/reader.zig");
+const builder = @import("strings/builder.zig");
+const reader = @import("strings/reader.zig");
 
 /// Growable string builder backed by an allocator.
-pub const Builder = builder_mod.Builder;
+pub const Builder = builder.Builder;
 /// Read-only `std.Io.Reader` over a byte slice.
-pub const Reader = reader_mod.Reader;
+pub const Reader = reader.Reader;
 /// A Unicode code point (`u21`), equivalent to Go's built-in `rune` type.
 pub const Rune = utf8.Rune;
 
@@ -919,6 +919,6 @@ test "strings utility functions" {
 }
 
 test {
-    _ = builder_mod;
-    _ = reader_mod;
+    _ = builder;
+    _ = reader;
 }

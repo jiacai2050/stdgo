@@ -11,7 +11,4 @@ pub const Reader = reader.Reader;
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = header;
-    _ = writer;
-    _ = reader;
 }

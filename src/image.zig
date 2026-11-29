@@ -364,7 +364,4 @@ test "GrayImage" {
 
 test {
     std.testing.refAllDecls(@This());
-    _ = color;
-    _ = draw;
-    _ = png;
 }

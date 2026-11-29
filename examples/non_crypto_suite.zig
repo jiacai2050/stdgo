@@ -11,7 +11,7 @@ const unicode = stdgo.unicode;
 const expvar = stdgo.expvar;
 const compress = stdgo.compress;
 const index = stdgo.index;
-const quick = stdgo.testing_pkg.quick;
+const quick = stdgo.testing.quick;
 const bytes = stdgo.bytes;
 
 pub fn main(init: std.process.Init) !void {
