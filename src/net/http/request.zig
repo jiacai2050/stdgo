@@ -90,7 +90,7 @@ pub fn parseUrlTarget(raw_url: []const u8) !ParsedTarget {
 
 pub const Request = struct {
     allocator: std.mem.Allocator,
-    method: Method = .GET,
+    method: Method = .get,
     url: []const u8,
     header: Header,
     body: ?[]const u8 = null,
@@ -365,7 +365,7 @@ test "parseUrlTarget strips fragment and unbrackets IPv6 hosts" {
 
 test "Request.setBody and clone have no dangling self-pointers" {
     const testing = std.testing;
-    var req = try newRequest(testing.allocator, .POST, "http://example.com/submit", "payload");
+    var req = try newRequest(testing.allocator, .post, "http://example.com/submit", "payload");
     try testing.expect(req.body != null);
     try testing.expect(req.body_reader == null);
     try testing.expect(req.get_body == null);

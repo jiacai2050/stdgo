@@ -4,17 +4,17 @@ const io = @import("../io.zig");
 
 /// Level represents a logging severity level, matching Go's slog.Level.
 pub const Level = enum(i32) {
-    Debug = -4,
-    Info = 0,
-    Warn = 4,
-    Error = 8,
+    debug = -4,
+    info = 0,
+    warn = 4,
+    err = 8,
 
     pub fn asString(self: Level) []const u8 {
         return switch (self) {
-            .Debug => "DEBUG",
-            .Info => "INFO",
-            .Warn => "WARN",
-            .Error => "ERROR",
+            .debug => "DEBUG",
+            .info => "INFO",
+            .warn => "WARN",
+            .err => "ERROR",
         };
     }
 };
@@ -106,7 +106,7 @@ pub const Handler = struct {
 /// TextHandler formats log records as key=value lines.
 pub const TextHandler = struct {
     w: *io.Writer,
-    min_level: Level = .Info,
+    min_level: Level = .info,
 
     pub fn init(w: *io.Writer, min_level: Level) TextHandler {
         return .{
@@ -204,7 +204,7 @@ pub const TextHandler = struct {
 /// JSONHandler formats log records as JSON objects.
 pub const JSONHandler = struct {
     w: *io.Writer,
-    min_level: Level = .Warn,
+    min_level: Level = .warn,
 
     pub fn init(w: *io.Writer, min_level: Level) JSONHandler {
         return .{
@@ -323,24 +323,24 @@ pub const Logger = struct {
         });
     }
 
-    /// Logs a message at `.Debug` severity.
+    /// Logs a message at `.debug` severity.
     pub fn debug(self: Logger, msg: []const u8, attrs: []const Attr) !void {
-        return self.log(.Debug, msg, attrs);
+        return self.log(.debug, msg, attrs);
     }
 
-    /// Logs a message at `.Info` severity.
+    /// Logs a message at `.info` severity.
     pub fn info(self: Logger, msg: []const u8, attrs: []const Attr) !void {
-        return self.log(.Info, msg, attrs);
+        return self.log(.info, msg, attrs);
     }
 
-    /// Logs a message at `.Warn` severity.
+    /// Logs a message at `.warn` severity.
     pub fn warn(self: Logger, msg: []const u8, attrs: []const Attr) !void {
-        return self.log(.Warn, msg, attrs);
+        return self.log(.warn, msg, attrs);
     }
 
-    /// Logs a message at `.Error` severity.
+    /// Logs a message at `.err` severity.
     pub fn errorLevel(self: Logger, msg: []const u8, attrs: []const Attr) !void {
-        return self.log(.Error, msg, attrs);
+        return self.log(.err, msg, attrs);
     }
 
     /// Returns a child Logger that includes attrs in addition to all parent attributes.
@@ -362,7 +362,7 @@ test "log.slog TextHandler formatting" {
     var buf = bytes_mod.Buffer.init(testing.allocator);
     defer buf.deinit();
 
-    var th = TextHandler.init(buf.writer(), .Info);
+    var th = TextHandler.init(buf.writer(), .info);
     const logger = Logger.init(th.handler(), testing.io);
 
     const attrs = [_]Attr{
@@ -389,7 +389,7 @@ test "log.slog JSONHandler formatting" {
     var buf = bytes_mod.Buffer.init(testing.allocator);
     defer buf.deinit();
 
-    var jh = JSONHandler.init(buf.writer(), .Warn);
+    var jh = JSONHandler.init(buf.writer(), .warn);
     const logger = Logger.init(jh.handler(), testing.io);
 
     const attrs = [_]Attr{
@@ -417,7 +417,7 @@ test "log.slog Logger.with child logger" {
     var buf = bytes_mod.Buffer.init(testing.allocator);
     defer buf.deinit();
 
-    var th = TextHandler.init(buf.writer(), .Debug);
+    var th = TextHandler.init(buf.writer(), .debug);
     const root_logger = Logger.init(th.handler(), testing.io);
 
     const common = [_]Attr{
@@ -438,7 +438,7 @@ test "log.slog chained with, >32 attrs, long messages, quoting, and real clock" 
     var buf = bytes_mod.Buffer.init(testing.allocator);
     defer buf.deinit();
 
-    var th = TextHandler.init(buf.writer(), .Debug);
+    var th = TextHandler.init(buf.writer(), .debug);
     const root_logger = Logger.init(th.handler(), testing.io);
 
     var many_attrs: [40]Attr = undefined;

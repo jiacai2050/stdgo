@@ -810,7 +810,7 @@ pub const Template = struct {
     }
 };
 
-pub fn Must(tmpl: anyerror!*Template) *Template {
+pub fn must(tmpl: anyerror!*Template) *Template {
     return tmpl catch |err| @panic(@errorName(err));
 }
 

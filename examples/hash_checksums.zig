@@ -16,7 +16,7 @@ pub fn main(_: std.process.Init) !void {
     // 1. CRC-32 (Cyclic Redundancy Check)
     std.debug.print("1. CRC-32:\n", .{});
     const crc_ieee = crc32.checksumIEEE(data);
-    const crc_castagnoli = crc32.checksum(data, &crc32.CastagnoliTable);
+    const crc_castagnoli = crc32.checksum(data, &crc32.castagnoli_table);
     std.debug.print("   -> IEEE 802.3:  0x{X:0>8}\n", .{crc_ieee});
     std.debug.print("   -> Castagnoli:  0x{X:0>8}\n\n", .{crc_castagnoli});
 

@@ -117,7 +117,7 @@ pub fn main(init: std.process.Init) !void {
     defer gpa.free(upload_url);
 
     // Pass reader with null content_length -> triggers Chunked Transfer-Encoding
-    var upload_req = try http.newRequestWithReader(gpa, .POST, upload_url, stream_src.reader(), null);
+    var upload_req = try http.newRequestWithReader(gpa, .post, upload_url, stream_src.reader(), null);
     defer upload_req.deinit();
 
     var upload_resp = try client.do(&upload_req, .none);
@@ -149,7 +149,7 @@ pub fn main(init: std.process.Init) !void {
     // -------------------------------------------------------------
     // 5. Deadline capability
     // -------------------------------------------------------------
-    var req_ctx = try http.newRequest(gpa, .GET, "http://127.0.0.1:1/cancelled", null);
+    var req_ctx = try http.newRequest(gpa, .get, "http://127.0.0.1:1/cancelled", null);
     defer req_ctx.deinit();
     const deadline = stdgo.io.Deadline.after(io, .fromNanoseconds(0));
     if (client.do(&req_ctx, deadline)) |res_val| {
@@ -167,7 +167,7 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("5. client.closeIdleConnections() executed successfully.\n", .{});
 
     // Demonstrate BasicAuth & Cookie generation
-    var auth_req = try http.newRequest(gpa, .GET, "https://api.example.com/user", null);
+    var auth_req = try http.newRequest(gpa, .get, "https://api.example.com/user", null);
     defer auth_req.deinit();
     try auth_req.setBasicAuth("developer", "token-secret-xyz");
     try auth_req.addCookie(.{ .name = "session_id", .value = "s_12345" });

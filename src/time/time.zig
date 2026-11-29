@@ -5,33 +5,33 @@ pub const Duration = duration_mod.Duration;
 pub const parseDuration = duration_mod.parseDuration;
 
 pub const Month = enum(u8) {
-    January = 1,
-    February = 2,
-    March = 3,
-    April = 4,
-    May = 5,
-    June = 6,
-    July = 7,
-    August = 8,
-    September = 9,
-    October = 10,
-    November = 11,
-    December = 12,
+    january = 1,
+    february = 2,
+    march = 3,
+    april = 4,
+    may = 5,
+    june = 6,
+    july = 7,
+    august = 8,
+    september = 9,
+    october = 10,
+    november = 11,
+    december = 12,
 
     pub fn string(self: Month) []const u8 {
         return switch (self) {
-            .January => "January",
-            .February => "February",
-            .March => "March",
-            .April => "April",
-            .May => "May",
-            .June => "June",
-            .July => "July",
-            .August => "August",
-            .September => "September",
-            .October => "October",
-            .November => "November",
-            .December => "December",
+            .january => "January",
+            .february => "February",
+            .march => "March",
+            .april => "April",
+            .may => "May",
+            .june => "June",
+            .july => "July",
+            .august => "August",
+            .september => "September",
+            .october => "October",
+            .november => "November",
+            .december => "December",
         };
     }
 
@@ -41,23 +41,23 @@ pub const Month = enum(u8) {
 };
 
 pub const Weekday = enum(u8) {
-    Sunday = 0,
-    Monday = 1,
-    Tuesday = 2,
-    Wednesday = 3,
-    Thursday = 4,
-    Friday = 5,
-    Saturday = 6,
+    sunday = 0,
+    monday = 1,
+    tuesday = 2,
+    wednesday = 3,
+    thursday = 4,
+    friday = 5,
+    saturday = 6,
 
     pub fn string(self: Weekday) []const u8 {
         return switch (self) {
-            .Sunday => "Sunday",
-            .Monday => "Monday",
-            .Tuesday => "Tuesday",
-            .Wednesday => "Wednesday",
-            .Thursday => "Thursday",
-            .Friday => "Friday",
-            .Saturday => "Saturday",
+            .sunday => "Sunday",
+            .monday => "Monday",
+            .tuesday => "Tuesday",
+            .wednesday => "Wednesday",
+            .thursday => "Thursday",
+            .friday => "Friday",
+            .saturday => "Saturday",
         };
     }
 
@@ -223,7 +223,7 @@ pub const Time = struct {
 
     pub fn yearDay(self: Time) u16 {
         const c = self.civil();
-        const start_of_year = date(c.y, .January, 1, 0, 0, 0, 0, self.loc);
+        const start_of_year = date(c.y, .january, 1, 0, 0, 0, 0, self.loc);
         const cur_sec = self.wall_sec + self.loc.offset_sec;
         const soy_sec = start_of_year.wall_sec + start_of_year.loc.offset_sec;
         const days = @divFloor(cur_sec - soy_sec, 86400);
@@ -440,7 +440,7 @@ pub const ParseError = error{
 /// Parse parses a formatted string and returns the time value it represents.
 pub fn parse(layout: []const u8, value: []const u8) ParseError!Time {
     var y: i32 = 1970;
-    var m: Month = .January;
+    var m: Month = .january;
     var d: u8 = 1;
     var hour: u8 = 0;
     var min: u8 = 0;
@@ -794,29 +794,29 @@ test "time calendar breakdown and date construction" {
     const testing = std.testing;
 
     // 2026-11-15 00:05:00 UTC
-    const t = date(2026, .November, 15, 0, 5, 30, 500_000_000, null);
+    const t = date(2026, .november, 15, 0, 5, 30, 500_000_000, null);
     try testing.expectEqual(@as(i32, 2026), t.year());
-    try testing.expectEqual(Month.November, t.month());
+    try testing.expectEqual(Month.november, t.month());
     try testing.expectEqual(@as(u8, 15), t.day());
     try testing.expectEqual(@as(u8, 0), t.hour());
     try testing.expectEqual(@as(u8, 5), t.minute());
     try testing.expectEqual(@as(u8, 30), t.second());
     try testing.expectEqual(@as(u32, 500_000_000), t.nanosecond());
-    try testing.expectEqual(Weekday.Sunday, t.weekday());
+    try testing.expectEqual(Weekday.sunday, t.weekday());
 
     // Leap year verification: 2024-02-29
-    const leap_t = date(2024, .February, 29, 12, 0, 0, 0, null);
+    const leap_t = date(2024, .february, 29, 12, 0, 0, 0, null);
     try testing.expectEqual(@as(i32, 2024), leap_t.year());
-    try testing.expectEqual(Month.February, leap_t.month());
+    try testing.expectEqual(Month.february, leap_t.month());
     try testing.expectEqual(@as(u8, 29), leap_t.day());
-    try testing.expectEqual(Weekday.Thursday, leap_t.weekday());
+    try testing.expectEqual(Weekday.thursday, leap_t.weekday());
 }
 
 test "time format and parse standard layouts" {
     const testing = std.testing;
 
     const loc = Location.fixedZone("CST", 8 * 3600);
-    const t0 = date(2026, .November, 15, 14, 30, 45, 123_000_000, loc);
+    const t0 = date(2026, .november, 15, 14, 30, 45, 123_000_000, loc);
 
     // RFC3339 format
     var buf: [64]u8 = undefined;
@@ -850,7 +850,7 @@ test "time format and parse standard layouts" {
     try testing.expectEqualStrings("2026-11-15", s_alloc);
 
     // Negative timezone offset (New York UTC-5)
-    const t_ny = date(2026, .November, 15, 9, 30, 0, 0, Location.fixedZone("EST", -5 * 3600));
+    const t_ny = date(2026, .november, 15, 9, 30, 0, 0, Location.fixedZone("EST", -5 * 3600));
     const s_ny = try t_ny.format(RFC3339, &buf);
     try testing.expectEqualStrings("2026-11-15T09:30:00-05:00", s_ny);
 
@@ -861,14 +861,14 @@ test "time format and parse standard layouts" {
     const s_kitchen = try t0.format(Kitchen, &buf);
     try testing.expectEqualStrings("2:30PM", s_kitchen);
 
-    const t_morning = date(2026, .November, 15, 9, 5, 0, 0, null);
+    const t_morning = date(2026, .november, 15, 9, 5, 0, 0, null);
     const s_morning_k = try t_morning.format(Kitchen, &buf);
     try testing.expectEqualStrings("9:05AM", s_morning_k);
 
     // YearDay test: 2026-01-01 is day 1, 2026-02-01 is day 32
-    const t_jan1 = date(2026, .January, 1, 0, 0, 0, 0, null);
+    const t_jan1 = date(2026, .january, 1, 0, 0, 0, 0, null);
     try testing.expectEqual(@as(u16, 1), t_jan1.yearDay());
-    const t_feb1 = date(2026, .February, 1, 0, 0, 0, 0, null);
+    const t_feb1 = date(2026, .february, 1, 0, 0, 0, 0, null);
     try testing.expectEqual(@as(u16, 32), t_feb1.yearDay());
 
     // RFC3339Nano strips trailing zeros (and omits dot when nsec == 0)

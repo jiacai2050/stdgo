@@ -42,7 +42,7 @@ pub fn main(init: std.process.Init) !void {
 
     // 4. Crypto SHA-256 + Hash
     const message = "stdgo brings Go standard library ergonomics to Zig!";
-    const digest = stdgo.crypto.sha256.Sum256(message);
+    const digest = stdgo.crypto.sha256.sum256(message);
     const hex = std.fmt.bytesToHex(digest, .lower);
     std.debug.print("4. SHA-256: {s}\n\n", .{hex});
 
@@ -109,11 +109,11 @@ pub fn main(init: std.process.Init) !void {
     });
 
     // 9. HTTP Client & Request
-    var req = try stdgo.net.http.newRequest(gpa, .GET, "https://example.com/api", null);
+    var req = try stdgo.net.http.newRequest(gpa, .get, "https://example.com/api", null);
     defer req.deinit();
     try req.setBasicAuth("gopher", "secret123");
     std.debug.print("\n9. HTTP Request: {s} {s}, Auth: {s}\n", .{
-        @tagName(req.method),
+        req.method.asString(),
         req.url,
         req.header.get("Authorization") orelse "",
     });

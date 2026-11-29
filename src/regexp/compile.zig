@@ -23,7 +23,7 @@ pub const Compiler = struct {
     pos: usize = 0,
     prog: Prog,
 
-    pub fn compile(allocator: Allocator, pattern: []const u8) anyerror!Prog {
+    pub fn compile(allocator: Allocator, pattern: []const u8) (Error || Allocator.Error)!Prog {
         var c = Compiler{
             .allocator = allocator,
             .pattern = pattern,
@@ -68,7 +68,7 @@ pub const Compiler = struct {
         return .{ .start = start, .out = out };
     }
 
-    fn parseAlt(self: *Compiler) anyerror!Frag {
+    fn parseAlt(self: *Compiler) (Error || Allocator.Error)!Frag {
         var left = try self.parseConcat();
         errdefer left.out.deinit(self.allocator);
 
@@ -95,7 +95,7 @@ pub const Compiler = struct {
         return left;
     }
 
-    fn parseConcat(self: *Compiler) anyerror!Frag {
+    fn parseConcat(self: *Compiler) (Error || Allocator.Error)!Frag {
         var left: ?Frag = null;
         errdefer if (left) |*l| l.out.deinit(self.allocator);
 
@@ -123,7 +123,7 @@ pub const Compiler = struct {
         return self.makeFrag(nop);
     }
 
-    fn parsePiece(self: *Compiler) anyerror!Frag {
+    fn parsePiece(self: *Compiler) (Error || Allocator.Error)!Frag {
         var atom = try self.parseAtom();
         errdefer atom.out.deinit(self.allocator);
 
@@ -177,7 +177,7 @@ pub const Compiler = struct {
         return atom;
     }
 
-    fn parseAtom(self: *Compiler) anyerror!Frag {
+    fn parseAtom(self: *Compiler) (Error || Allocator.Error)!Frag {
         if (self.pos >= self.pattern.len) return Error.BadPattern;
         const ch = self.pattern[self.pos];
 
@@ -245,7 +245,7 @@ pub const Compiler = struct {
         return self.makeFrag(idx);
     }
 
-    fn parseClass(self: *Compiler) anyerror!Frag {
+    fn parseClass(self: *Compiler) (Error || Allocator.Error)!Frag {
         self.pos += 1; // skip '['
         var negated = false;
         if (self.pos < self.pattern.len and self.pattern[self.pos] == '^') {

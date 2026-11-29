@@ -19,13 +19,13 @@ pub fn main(init: std.process.Init) !void {
     // 1. SHA-256 One-shot & Streaming Digest
     // -------------------------------------------------------------
     std.debug.print("1. SHA-256:\n", .{});
-    const sha_sum = crypto.sha256.Sum256(payload);
+    const sha_sum = crypto.sha256.sum256(payload);
     std.debug.print("   One-shot Sum256: {s}\n", .{std.fmt.bytesToHex(sha_sum, .lower)});
 
     // Streaming writer
     var d = crypto.sha256.Digest.init();
-    _ = try d.write("The quick brown fox ");
-    _ = try d.write("jumps over the lazy dog");
+    _ = d.write("The quick brown fox ");
+    _ = d.write("jumps over the lazy dog");
 
     var stream_sum: [crypto.sha256.size]u8 = undefined;
     d.sum(&stream_sum);
@@ -36,7 +36,7 @@ pub fn main(init: std.process.Init) !void {
     // 2. MD5 Sum
     // -------------------------------------------------------------
     std.debug.print("2. MD5:\n", .{});
-    const md5_sum = crypto.md5.Sum(payload);
+    const md5_sum = crypto.md5.sum(payload);
     std.debug.print("   MD5 Sum: {s}\n", .{std.fmt.bytesToHex(md5_sum, .lower)});
 
     std.debug.print("\n=== crypto demo completed successfully! ===\n", .{});

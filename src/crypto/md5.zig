@@ -21,7 +21,7 @@ pub const Digest = struct {
         self.inner = std.crypto.hash.Md5.init(.{});
     }
 
-    pub fn write(self: *Digest, bytes: []const u8) anyerror!usize {
+    pub fn write(self: *Digest, bytes: []const u8) usize {
         self.inner.update(bytes);
         return bytes.len;
     }
@@ -63,13 +63,13 @@ pub const Digest = struct {
         const self: *Digest = @alignCast(@fieldParentPtr("writer_inst", w));
         var total: usize = 0;
         for (data[0 .. data.len - 1]) |slice| {
-            _ = self.write(slice) catch return error.WriteFailed;
+            _ = self.write(slice);
             total += slice.len;
         }
         const pattern = data[data.len - 1];
         var i: usize = 0;
         while (i < splat) : (i += 1) {
-            _ = self.write(pattern) catch return error.WriteFailed;
+            _ = self.write(pattern);
             total += pattern.len;
         }
         return total;
@@ -105,31 +105,31 @@ pub const Digest = struct {
     }
 };
 
-pub fn New() Digest {
+pub fn new() Digest {
     return Digest.init();
 }
 
-pub fn Sum(data: []const u8) [size]u8 {
+pub fn sum(data: []const u8) [size]u8 {
     var d: [size]u8 = undefined;
     std.crypto.hash.Md5.hash(data, &d, .{});
     return d;
 }
 
-test "crypto.md5 streaming and direct Sum" {
+test "crypto.md5 streaming and direct sum" {
     const testing = std.testing;
 
     const input = "The quick brown fox jumps over the lazy dog";
     const expected_hex = "9e107d9d372bb6826bd81d3542a419d6";
 
     // Direct sum
-    const d1 = Sum(input);
+    const d1 = sum(input);
     const hex1 = std.fmt.bytesToHex(d1, .lower);
     try testing.expectEqualStrings(expected_hex, &hex1);
 
     // Streaming
-    var dig = New();
-    _ = try dig.write("The quick brown ");
-    _ = try dig.write("fox jumps over the lazy dog");
+    var dig = new();
+    _ = dig.write("The quick brown ");
+    _ = dig.write("fox jumps over the lazy dog");
     var d2: [size]u8 = undefined;
     dig.sum(&d2);
     const hex2 = std.fmt.bytesToHex(d2, .lower);

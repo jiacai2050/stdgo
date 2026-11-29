@@ -177,8 +177,8 @@ pub fn equal(mac1: []const u8, mac2: []const u8) bool {
 /// Convenience function to compute HMAC-SHA256 in a single call.
 pub fn sha256(key: []const u8, message: []const u8, out: *[32]u8) void {
     const sha256_mod = @import("sha256.zig");
-    var inner_d = sha256_mod.New();
-    var outer_d = sha256_mod.New();
+    var inner_d = sha256_mod.new();
+    var outer_d = sha256_mod.new();
     var h = Hmac.init(inner_d.hash(), outer_d.hash(), key);
     const written = h.write(message) catch |err| {
         std.debug.panic("hmac: write message failed: {s}", .{@errorName(err)});
@@ -190,8 +190,8 @@ pub fn sha256(key: []const u8, message: []const u8, out: *[32]u8) void {
 /// Convenience function to compute HMAC-MD5 in a single call.
 pub fn md5(key: []const u8, message: []const u8, out: *[16]u8) void {
     const md5_mod = @import("md5.zig");
-    var inner_d = md5_mod.New();
-    var outer_d = md5_mod.New();
+    var inner_d = md5_mod.new();
+    var outer_d = md5_mod.new();
     var h = Hmac.init(inner_d.hash(), outer_d.hash(), key);
     const written = h.write(message) catch |err| {
         std.debug.panic("hmac: write message failed: {s}", .{@errorName(err)});

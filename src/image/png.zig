@@ -37,7 +37,7 @@ fn paethPredictor(a: i32, b: i32, c: i32) i32 {
 }
 
 /// Decode decodes a PNG-encoded byte slice and returns a newly allocated RGBAImage.
-pub fn decode(allocator: Allocator, bytes: []const u8) !*RGBAImage {
+pub fn decode(allocator: Allocator, bytes: []const u8) !RGBAImage {
     if (bytes.len < 8) return error.FormatError;
     if (!mem.eql(u8, bytes[0..8], &png_magic)) return error.BadPNGHeader;
 
@@ -312,7 +312,7 @@ test "image/png encode and decode roundtrip" {
     // Encode to PNG memory buffer
     var png_buf: [1024]u8 = undefined;
     var writer = std.Io.Writer.fixed(&png_buf);
-    try encode(allocator, &writer, orig);
+    try encode(allocator, &writer, &orig);
 
     const encoded_bytes = writer.buffered();
     try testing.expect(encoded_bytes.len > 8);
@@ -347,7 +347,7 @@ test "image/png decode >1024B image and encode subImage with non-zero origin" {
 
     var png_buf = bytes_mod.Buffer.init(allocator);
     defer png_buf.deinit();
-    try encode(allocator, png_buf.writer(), big);
+    try encode(allocator, png_buf.writer(), &big);
 
     var dec_big = try decode(allocator, png_buf.bytes());
     defer dec_big.deinit();

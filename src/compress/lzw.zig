@@ -4,8 +4,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 pub const Order = enum {
-    LSB, // Least Significant Bit first, as used in GIF
-    MSB, // Most Significant Bit first, as used in TIFF and PDF
+    lsb, // Least Significant Bit first, as used in GIF
+    msb, // Most Significant Bit first, as used in TIFF and PDF
 };
 
 pub const LzwError = error{
@@ -75,7 +75,7 @@ pub const Reader = struct {
                 return err;
             };
 
-            if (self.order == .LSB) {
+            if (self.order == .lsb) {
                 self.bit_buffer |= (@as(u32, b) << self.bits_in_buf);
             } else {
                 self.bit_buffer = (self.bit_buffer << 8) | @as(u32, b);
@@ -86,7 +86,7 @@ pub const Reader = struct {
         if (self.bits_in_buf < n_bits) return error.CorruptLzwData;
 
         var code: u16 = 0;
-        if (self.order == .LSB) {
+        if (self.order == .lsb) {
             const mask: u32 = (@as(u32, 1) << n_bits) - 1;
             code = @intCast(self.bit_buffer & mask);
             self.bit_buffer >>= n_bits;
@@ -232,7 +232,7 @@ pub const Writer = struct {
     }
 
     fn writeBits(self: *Writer, code: u16, n_bits: u4) !void {
-        if (self.order == .LSB) {
+        if (self.order == .lsb) {
             self.bit_buffer |= (@as(u32, code) << self.bits_in_buf);
             self.bits_in_buf += n_bits;
             while (self.bits_in_buf >= 8) {
@@ -329,7 +329,7 @@ pub const Writer = struct {
 
         // Flush leftover bits
         if (self.bits_in_buf > 0) {
-            if (self.order == .LSB) {
+            if (self.order == .lsb) {
                 const b: u8 = @intCast(self.bit_buffer & 0xFF);
                 try self.w.writeByte(b);
             } else {
@@ -366,12 +366,12 @@ test "compress/lzw roundtrip: LSB (GIF) and MSB (PDF) modes" {
         var out_buf = bytes.Buffer.init(testing.allocator);
         defer out_buf.deinit();
 
-        var writer = try newWriter(out_buf.writer(), .LSB, 8);
+        var writer = try newWriter(out_buf.writer(), .lsb, 8);
         _ = try writer.write(original_text);
         try writer.close();
 
         var in_stream = bytes.Reader.init(out_buf.bytes());
-        var reader = try newReader(in_stream.reader(), .LSB, 8);
+        var reader = try newReader(in_stream.reader(), .lsb, 8);
 
         var decomp_buf: [256]u8 = undefined;
         const n = try reader.read(&decomp_buf);
@@ -384,12 +384,12 @@ test "compress/lzw roundtrip: LSB (GIF) and MSB (PDF) modes" {
         var out_buf = bytes.Buffer.init(testing.allocator);
         defer out_buf.deinit();
 
-        var writer = try newWriter(out_buf.writer(), .MSB, 8);
+        var writer = try newWriter(out_buf.writer(), .msb, 8);
         _ = try writer.write(original_text);
         try writer.close();
 
         var in_stream = bytes.Reader.init(out_buf.bytes());
-        var reader = try newReader(in_stream.reader(), .MSB, 8);
+        var reader = try newReader(in_stream.reader(), .msb, 8);
 
         var decomp_buf: [256]u8 = undefined;
         const n = try reader.read(&decomp_buf);

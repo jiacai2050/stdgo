@@ -81,7 +81,7 @@ pub fn main(init: std.process.Init) !void {
     // 4. User Account & Group Lookups (os.user)
     // -------------------------------------------------------------
     std.debug.print("\n4. User & Group Lookups (os.user):\n", .{});
-    const curr_u = try os.user.current(gpa, .{ .env = init.environ_map, .io = io });
+    var curr_u = try os.user.current(gpa, .{ .env = init.environ_map, .io = io });
     defer curr_u.deinit();
     std.debug.print("   Current User: username='{s}', uid={s}, gid={s}, home='{s}'\n", .{
         curr_u.username,

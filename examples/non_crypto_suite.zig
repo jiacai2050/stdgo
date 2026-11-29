@@ -77,7 +77,7 @@ pub fn main(init: std.process.Init) !void {
     defer compressed_buf.deinit();
 
     // Compress using LSB (GIF mode)
-    var lzw_writer = try compress.lzw.newWriter(compressed_buf.writer(), .LSB, 8);
+    var lzw_writer = try compress.lzw.newWriter(compressed_buf.writer(), .lsb, 8);
     _ = try lzw_writer.write(sample_data);
     try lzw_writer.close();
 
@@ -88,7 +88,7 @@ pub fn main(init: std.process.Init) !void {
 
     // Decompress
     var reader_stream = bytes.Reader.init(compressed_buf.bytes());
-    var lzw_reader = try compress.lzw.newReader(reader_stream.reader(), .LSB, 8);
+    var lzw_reader = try compress.lzw.newReader(reader_stream.reader(), .lsb, 8);
     var decomp_buf: [128]u8 = undefined;
     const dn = try lzw_reader.read(&decomp_buf);
     std.debug.print("   Decompressed Output: '{s}' (matches: {})\n", .{

@@ -5,7 +5,8 @@ const Hash = hash_mod.Hash;
 const Hash32 = hash_mod.Hash32;
 
 /// The size of an Adler-32 checksum in bytes.
-pub const Size: usize = 4;
+const adler32 = @This();
+pub const size: usize = 4;
 
 const mod: u32 = 65521;
 const nmax: usize = 5552;
@@ -59,7 +60,7 @@ pub const Digest = struct {
     }
 
     pub fn size(_: *const Digest) usize {
-        return Size;
+        return adler32.size;
     }
 
     pub fn blockSize(_: *const Digest) usize {
@@ -112,7 +113,7 @@ pub const Digest = struct {
     }
 
     fn vtableSize(_: *anyopaque) usize {
-        return Size;
+        return adler32.size;
     }
 
     fn vtableBlockSize(_: *anyopaque) usize {

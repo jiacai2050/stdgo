@@ -43,7 +43,7 @@ pub const User = struct {
             alloc.free(self.username);
             alloc.free(self.name);
             alloc.free(self.home_dir);
-            alloc.destroy(self);
+            self.allocator = null;
         }
     }
 
@@ -118,7 +118,7 @@ pub const Group = struct {
         if (self.allocator) |alloc| {
             alloc.free(self.gid);
             alloc.free(self.name);
-            alloc.destroy(self);
+            self.allocator = null;
         }
     }
 };
@@ -223,10 +223,7 @@ fn createUser(
     username: []const u8,
     name: []const u8,
     home_dir: []const u8,
-) Allocator.Error!*User {
-    const user_ptr = try allocator.create(User);
-    errdefer allocator.destroy(user_ptr);
-
+) Allocator.Error!User {
     const owned_uid = try allocator.dupe(u8, uid);
     errdefer allocator.free(owned_uid);
     const owned_gid = try allocator.dupe(u8, gid);
@@ -238,7 +235,7 @@ fn createUser(
     const owned_home = try allocator.dupe(u8, home_dir);
     errdefer allocator.free(owned_home);
 
-    user_ptr.* = .{
+    return .{
         .uid = owned_uid,
         .gid = owned_gid,
         .username = owned_username,
@@ -246,33 +243,28 @@ fn createUser(
         .home_dir = owned_home,
         .allocator = allocator,
     };
-    return user_ptr;
 }
 
 fn createGroup(
     allocator: Allocator,
     gid: []const u8,
     name: []const u8,
-) Allocator.Error!*Group {
-    const grp_ptr = try allocator.create(Group);
-    errdefer allocator.destroy(grp_ptr);
-
+) Allocator.Error!Group {
     const owned_gid = try allocator.dupe(u8, gid);
     errdefer allocator.free(owned_gid);
     const owned_name = try allocator.dupe(u8, name);
     errdefer allocator.free(owned_name);
 
-    grp_ptr.* = .{
+    return .{
         .gid = owned_gid,
         .name = owned_name,
         .allocator = allocator,
     };
-    return grp_ptr;
 }
 
 /// Lookup looks up a user by username.
 /// If the user cannot be found, the returned error is UnknownUser.
-pub fn lookup(allocator: Allocator, username: []const u8, options: Options) Error!*User {
+pub fn lookup(allocator: Allocator, username: []const u8, options: Options) Error!User {
     const passwd = try readPasswdData(allocator, options);
     defer if (passwd.allocated) allocator.free(passwd.data);
 
@@ -306,7 +298,7 @@ pub fn lookup(allocator: Allocator, username: []const u8, options: Options) Erro
 
 /// LookupId looks up a user by userid.
 /// If the user cannot be found, the returned error is UnknownUserId.
-pub fn lookupId(allocator: Allocator, uid: []const u8, options: Options) Error!*User {
+pub fn lookupId(allocator: Allocator, uid: []const u8, options: Options) Error!User {
     const passwd = try readPasswdData(allocator, options);
     defer if (passwd.allocated) allocator.free(passwd.data);
 
@@ -339,7 +331,7 @@ pub fn lookupId(allocator: Allocator, uid: []const u8, options: Options) Error!*
 
 /// LookupGroup looks up a group by name.
 /// If the group cannot be found, the returned error is UnknownGroup.
-pub fn lookupGroup(allocator: Allocator, name: []const u8, options: Options) Error!*Group {
+pub fn lookupGroup(allocator: Allocator, name: []const u8, options: Options) Error!Group {
     const group_data = try readGroupData(allocator, options);
     defer if (group_data.allocated) allocator.free(group_data.data);
 
@@ -363,7 +355,7 @@ pub fn lookupGroup(allocator: Allocator, name: []const u8, options: Options) Err
 
 /// LookupGroupId looks up a group by groupid.
 /// If the group cannot be found, the returned error is UnknownGroupId.
-pub fn lookupGroupId(allocator: Allocator, gid: []const u8, options: Options) Error!*Group {
+pub fn lookupGroupId(allocator: Allocator, gid: []const u8, options: Options) Error!Group {
     const group_data = try readGroupData(allocator, options);
     defer if (group_data.allocated) allocator.free(group_data.data);
 
@@ -385,7 +377,7 @@ pub fn lookupGroupId(allocator: Allocator, gid: []const u8, options: Options) Er
 }
 
 /// Current returns the current user.
-pub fn current(allocator: Allocator, options: Options) Error!*User {
+pub fn current(allocator: Allocator, options: Options) Error!User {
     // 1. Try environment variables ($USER, $LOGNAME, $HOME) first
     // (matching Go's currentFromEnvironment)
     if (options.env) |env| {
@@ -393,7 +385,8 @@ pub fn current(allocator: Allocator, options: Options) Error!*User {
         const env_home = env.get("HOME") orelse env.get("USERPROFILE");
 
         if (env_user) |u| {
-            if (lookup(allocator, u, options)) |usr| {
+            if (lookup(allocator, u, options)) |usr_val| {
+                var usr = usr_val;
                 errdefer usr.deinit();
                 if (env_home) |h| {
                     if (h.len > 0 and !mem.eql(u8, usr.home_dir, h)) {
@@ -478,7 +471,7 @@ test "os/user lookup and lookupId" {
     };
 
     // Lookup gopher
-    const u = try lookup(allocator, "gopher", opts);
+    var u = try lookup(allocator, "gopher", opts);
     defer u.deinit();
 
     try testing.expectEqualStrings("1000", u.uid);
@@ -488,7 +481,7 @@ test "os/user lookup and lookupId" {
     try testing.expectEqualStrings("/home/gopher", u.home_dir);
 
     // LookupId 0 (root)
-    const root_u = try lookupId(allocator, "0", opts);
+    var root_u = try lookupId(allocator, "0", opts);
     defer root_u.deinit();
 
     try testing.expectEqualStrings("0", root_u.uid);
@@ -510,13 +503,13 @@ test "os/user lookupGroup and lookupGroupId" {
         .group_content = mock_group,
     };
 
-    const g = try lookupGroup(allocator, "developers", opts);
+    var g = try lookupGroup(allocator, "developers", opts);
     defer g.deinit();
 
     try testing.expectEqualStrings("1002", g.gid);
     try testing.expectEqualStrings("developers", g.name);
 
-    const g_id = try lookupGroupId(allocator, "999", opts);
+    var g_id = try lookupGroupId(allocator, "999", opts);
     defer g_id.deinit();
 
     try testing.expectEqualStrings("999", g_id.gid);
@@ -535,7 +528,7 @@ test "os/user User.groupIds" {
         .group_content = mock_group,
     };
 
-    const u = try lookup(allocator, "gopher", opts);
+    var u = try lookup(allocator, "gopher", opts);
     defer u.deinit();
 
     const gids = try u.groupIds(allocator, opts);
@@ -566,7 +559,7 @@ test "os/user current with environment fallback" {
         .group_content = mock_group,
     };
 
-    const curr = try current(allocator, opts);
+    var curr = try current(allocator, opts);
     defer curr.deinit();
 
     try testing.expectEqualStrings("ziguser", curr.username);
@@ -583,7 +576,7 @@ test "os/user live system root lookup" {
 
     if (builtin.os.tag == .windows) return;
 
-    const root_u = try lookupId(allocator, "0", opts);
+    var root_u = try lookupId(allocator, "0", opts);
     defer root_u.deinit();
     try testing.expectEqualStrings("0", root_u.uid);
     try testing.expectEqualStrings("root", root_u.username);

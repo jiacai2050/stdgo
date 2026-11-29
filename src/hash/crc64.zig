@@ -13,7 +13,7 @@ pub const ISO: u64 = 0xD800000000000000;
 pub const ECMA: u64 = 0xC96C5795D7870F42;
 
 /// The size of a CRC-64 checksum in bytes.
-pub const Size: usize = 8;
+pub const size: usize = 8;
 
 /// Table is a 256-word table representing the polynomial for efficient processing.
 pub const Table = [256]u64;

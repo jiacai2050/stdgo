@@ -137,18 +137,18 @@ pub fn main(init: std.process.Init) !void {
     defer base_canvas.deinit();
 
     // Fill base canvas with blue
-    stdgo.image.draw.drawColor(base_canvas, base_canvas.bounds(), stdgo.image.color.RGBA{ .r = 0, .g = 0, .b = 255, .a = 255 }, .Src);
+    stdgo.image.draw.drawColor(&base_canvas, base_canvas.bounds(), stdgo.image.color.RGBA{ .r = 0, .g = 0, .b = 255, .a = 255 }, .src);
 
-    // Layer semi-transparent yellow over top-left quadrant (Over blend)
+    // Layer semi-transparent yellow over top-left quadrant (over blend)
     var overlay = try stdgo.image.RGBAImage.init(allocator, stdgo.image.Rectangle.rect(0, 0, 4, 4));
     defer overlay.deinit();
-    stdgo.image.draw.drawColor(overlay, overlay.bounds(), stdgo.image.color.RGBA{ .r = 255, .g = 255, .b = 0, .a = 128 }, .Src);
-    stdgo.image.draw.draw(base_canvas, stdgo.image.Rectangle.rect(0, 0, 4, 4), overlay, stdgo.image.Point.pt(0, 0), .Over);
+    stdgo.image.draw.drawColor(&overlay, overlay.bounds(), stdgo.image.color.RGBA{ .r = 255, .g = 255, .b = 0, .a = 128 }, .src);
+    stdgo.image.draw.draw(&base_canvas, stdgo.image.Rectangle.rect(0, 0, 4, 4), &overlay, stdgo.image.Point.pt(0, 0), .over);
 
     // Encode to PNG bytes
     var png_storage: [2048]u8 = undefined;
     var png_w = std.Io.Writer.fixed(&png_storage);
-    try stdgo.image.png.encode(allocator, &png_w, base_canvas);
+    try stdgo.image.png.encode(allocator, &png_w, &base_canvas);
     const png_data = png_w.buffered();
     std.debug.print("    Generated PNG image: {d} bytes (Header: 0x{x})\n", .{
         png_data.len,

@@ -84,7 +84,7 @@ test "http Header get set add del" {
 
     try h.add("Accept", "text/html");
     try h.add("accept", "application/xhtml+xml");
-    try std.testing.expect(h.get("accept") != null);
+    try std.testing.expectEqualStrings("text/html", h.get("accept").?);
 
     h.del("accept");
     try std.testing.expect(h.get("accept") == null);
@@ -140,7 +140,7 @@ test "http parseUrlTarget" {
 fn createTestRequestOnStack(allocator: std.mem.Allocator) !Request {
     // Tests that returning Request across stack frames preserves Content-Length slice
     const url = "http://127.0.0.1:8080/submit";
-    return try newRequest(allocator, .POST, url, "test payload data");
+    return try newRequest(allocator, .post, url, "test payload data");
 }
 
 test "http newRequest stack escape safety" {
@@ -160,7 +160,7 @@ test "http newRequest stack escape safety" {
 
 test "http Request setBasicAuth and addCookie" {
     const testing = std.testing;
-    var req = try newRequest(testing.allocator, .GET, "https://example.com/api", null);
+    var req = try newRequest(testing.allocator, .get, "https://example.com/api", null);
     defer req.deinit();
 
     try req.setBasicAuth("aladdin", "opensesame");
@@ -220,7 +220,7 @@ test "http Cookie string formatting" {
 
 test "http Request basicAuth decoding, cookies and clone" {
     const testing = std.testing;
-    var req = try newRequest(testing.allocator, .GET, "https://example.com/api", null);
+    var req = try newRequest(testing.allocator, .get, "https://example.com/api", null);
     defer req.deinit();
 
     try req.setBasicAuth("admin", "secret123");
@@ -287,7 +287,7 @@ test "http custom RoundTripper injection and closeIdleConnections" {
     });
     defer c.deinit();
 
-    var req = try newRequest(testing.allocator, .GET, "http://mock.local/test", null);
+    var req = try newRequest(testing.allocator, .get, "http://mock.local/test", null);
     defer req.deinit();
 
     const res = c.do(&req, .none);

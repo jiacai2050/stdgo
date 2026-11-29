@@ -27,7 +27,7 @@ pub const Options = struct {
 
 /// GIF represents an animated or multi-frame GIF image.
 pub const GIF = struct {
-    images: std.ArrayList(*RGBAImage),
+    images: std.ArrayList(RGBAImage),
     delays: std.ArrayList(i32),
     disposals: std.ArrayList(u8),
     loop_count: i32 = 0,
@@ -37,7 +37,7 @@ pub const GIF = struct {
 
     pub fn init(allocator: Allocator) GIF {
         return .{
-            .images = std.ArrayList(*RGBAImage).empty,
+            .images = std.ArrayList(RGBAImage).empty,
             .delays = std.ArrayList(i32).empty,
             .disposals = std.ArrayList(u8).empty,
             .loop_count = 0,
@@ -48,7 +48,7 @@ pub const GIF = struct {
     }
 
     pub fn deinit(self: *GIF) void {
-        for (self.images.items) |img| {
+        for (self.images.items) |*img| {
             img.deinit();
         }
         self.images.deinit(self.allocator);
@@ -67,12 +67,12 @@ pub const GifError = error{
 };
 
 /// Decode decodes a GIF image and returns the first frame as an RGBAImage.
-pub fn decode(allocator: Allocator, data: []const u8) !*RGBAImage {
+pub fn decode(allocator: Allocator, data: []const u8) !RGBAImage {
     var g = try decodeAll(allocator, data);
     defer {
         // Free remaining frames if more than 1
         if (g.images.items.len > 1) {
-            for (g.images.items[1..]) |img| {
+            for (g.images.items[1..]) |*img| {
                 img.deinit();
             }
         }
@@ -281,7 +281,7 @@ pub fn decodeAll(allocator: Allocator, data: []const u8) !GIF {
             const min_code_size: u4 = @intCast(lit_width);
             var lzw_r = lzw.Reader.init(
                 in_stream.reader(),
-                .LSB,
+                .lsb,
                 min_code_size,
             ) catch return error.CorruptGIFData;
 
@@ -296,7 +296,7 @@ pub fn decodeAll(allocator: Allocator, data: []const u8) !GIF {
             }
 
             // Create RGBA image frame
-            const frame = try RGBAImage.init(allocator, Rectangle.rect(0, 0, img_w, img_h));
+            var frame = try RGBAImage.init(allocator, Rectangle.rect(0, 0, img_w, img_h));
             errdefer frame.deinit();
 
             if (interlaced) {
@@ -473,7 +473,7 @@ pub fn encode(allocator: Allocator, img: *const RGBAImage) ![]u8 {
     var lzw_buffer = bytes.Buffer.init(allocator);
     defer lzw_buffer.deinit();
 
-    var lzw_w = try lzw.newWriter(lzw_buffer.writer(), .LSB, lit_width);
+    var lzw_w = try lzw.newWriter(lzw_buffer.writer(), .lsb, lit_width);
     const written = try lzw_w.write(pixel_indices);
     std.debug.assert(written == pixel_indices.len);
     try lzw_w.close();
@@ -501,7 +501,7 @@ test "gif encode and decode roundtrip" {
     const allocator = testing.allocator;
 
     // Create 4x4 test image with red, green, blue, yellow pixels
-    const img = try RGBAImage.init(allocator, Rectangle.rect(0, 0, 4, 4));
+    var img = try RGBAImage.init(allocator, Rectangle.rect(0, 0, 4, 4));
     defer img.deinit();
 
     const red = color.RGBA{ .r = 255, .g = 0, .b = 0, .a = 255 };
@@ -515,7 +515,7 @@ test "gif encode and decode roundtrip" {
     img.set(3, 0, white);
 
     // Encode to GIF
-    const gif_data = try encode(allocator, img);
+    const gif_data = try encode(allocator, &img);
     defer allocator.free(gif_data);
 
     try testing.expect(gif_data.len > 0);
@@ -523,7 +523,7 @@ test "gif encode and decode roundtrip" {
     try testing.expectEqual(@as(u8, 0x3B), gif_data[gif_data.len - 1]);
 
     // Decode back
-    const decoded = try decode(allocator, gif_data);
+    var decoded = try decode(allocator, gif_data);
     defer decoded.deinit();
 
     try testing.expectEqual(@as(i32, 4), decoded.rect.dx());
@@ -566,7 +566,7 @@ test "gif rejects invalid lit_width and encodes subImage with non-zero origin" {
     try testing.expectError(error.CorruptGIFData, decode(allocator, &bad_lit));
 
     // Encode a subImage with non-zero min origin
-    const img = try RGBAImage.init(allocator, Rectangle.rect(0, 0, 8, 8));
+    var img = try RGBAImage.init(allocator, Rectangle.rect(0, 0, 8, 8));
     defer img.deinit();
     const green = color.RGBA{ .r = 0, .g = 255, .b = 0, .a = 255 };
     img.set(5, 6, green);
@@ -575,7 +575,7 @@ test "gif rejects invalid lit_width and encodes subImage with non-zero origin" {
     const encoded = try encode(allocator, &sub);
     defer allocator.free(encoded);
 
-    const decoded = try decode(allocator, encoded);
+    var decoded = try decode(allocator, encoded);
     defer decoded.deinit();
     try testing.expectEqual(@as(i32, 4), decoded.rect.dx());
     try testing.expectEqual(@as(i32, 3), decoded.rect.dy());

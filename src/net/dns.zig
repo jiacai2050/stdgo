@@ -10,15 +10,15 @@ const Duration = time_mod.Duration;
 const Deadline = @import("../io/deadline.zig").Deadline;
 
 pub const RecordType = enum(u16) {
-    A = 1,
-    NS = 2,
-    CNAME = 5,
-    SOA = 6,
-    PTR = 12,
-    MX = 15,
-    TXT = 16,
-    AAAA = 28,
-    ANY = 255,
+    a = 1,
+    ns = 2,
+    cname = 5,
+    soa = 6,
+    ptr = 12,
+    mx = 15,
+    txt = 16,
+    aaaa = 28,
+    any = 255,
     _,
 };
 
@@ -210,7 +210,7 @@ pub const Resolver = struct {
         var last_err: ?anyerror = null;
 
         // First query IPv4 (A)
-        const a_query = self.queryRaw(allocator, io, host, .A, deadline_value);
+        const a_query = self.queryRaw(allocator, io, host, .a, deadline_value);
         const a_records = a_query catch |err| switch (err) {
             error.Timeout, error.Canceled => |e| return e,
             error.DnsNameError => null,
@@ -232,7 +232,7 @@ pub const Resolver = struct {
         }
 
         // Then query IPv6 (AAAA)
-        const aaaa_query = self.queryRaw(allocator, io, host, .AAAA, deadline_value);
+        const aaaa_query = self.queryRaw(allocator, io, host, .aaaa, deadline_value);
         const aaaa_records = aaaa_query catch |err| switch (err) {
             error.Timeout, error.Canceled => |e| return e,
             error.DnsNameError => null,
@@ -266,14 +266,14 @@ pub const Resolver = struct {
         host: []const u8,
     ) ![]const u8 {
         if (host.len == 0) return error.InvalidDomainName;
-        const records = try self.queryRaw(allocator, io, host, .CNAME, self.deadline(io));
+        const records = try self.queryRaw(allocator, io, host, .cname, self.deadline(io));
         defer {
             for (records) |r| allocator.free(r.data);
             allocator.free(records);
         }
 
         for (records) |r| {
-            if (r.rtype == .CNAME and r.data.len > 0) {
+            if (r.rtype == .cname and r.data.len > 0) {
                 return try allocator.dupe(u8, r.data);
             }
         }
@@ -289,7 +289,7 @@ pub const Resolver = struct {
         host: []const u8,
     ) ![][]const u8 {
         if (host.len == 0) return error.InvalidDomainName;
-        const records = try self.queryRaw(allocator, io, host, .TXT, self.deadline(io));
+        const records = try self.queryRaw(allocator, io, host, .txt, self.deadline(io));
         defer {
             for (records) |r| allocator.free(r.data);
             allocator.free(records);
@@ -302,7 +302,7 @@ pub const Resolver = struct {
         }
 
         for (records) |r| {
-            if (r.rtype == .TXT) {
+            if (r.rtype == .txt) {
                 const dup = try allocator.dupe(u8, r.data);
                 errdefer allocator.free(dup);
                 try list.append(allocator, dup);
@@ -316,7 +316,7 @@ pub const Resolver = struct {
     /// Look up MX records sorted by preference.
     pub fn lookupMX(self: Resolver, allocator: Allocator, io: std.Io, host: []const u8) ![]MX {
         if (host.len == 0) return error.InvalidDomainName;
-        const records = try self.queryRaw(allocator, io, host, .MX, self.deadline(io));
+        const records = try self.queryRaw(allocator, io, host, .mx, self.deadline(io));
         defer {
             for (records) |r| allocator.free(r.data);
             allocator.free(records);
@@ -329,7 +329,7 @@ pub const Resolver = struct {
         }
 
         for (records) |r| {
-            if (r.rtype == .MX and r.data.len >= 2) {
+            if (r.rtype == .mx and r.data.len >= 2) {
                 const pref = std.mem.readInt(u16, r.data[0..][0..2], .big);
                 const mx_host = try allocator.dupe(u8, r.data[2..]);
                 errdefer allocator.free(mx_host);
@@ -440,7 +440,7 @@ pub const Resolver = struct {
             const rdata = packet[offset .. offset + rdlength];
 
             switch (rtype) {
-                .A, .AAAA => {
+                .a, .aaaa => {
                     const data_copy = try allocator.dupe(u8, rdata);
                     errdefer allocator.free(data_copy);
                     try results.append(allocator, .{
@@ -449,7 +449,7 @@ pub const Resolver = struct {
                         .data = data_copy,
                     });
                 },
-                .CNAME => {
+                .cname => {
                     const cname_host = try decodeDomainName(allocator, packet, offset, null);
                     errdefer allocator.free(cname_host);
                     try results.append(allocator, .{
@@ -458,7 +458,7 @@ pub const Resolver = struct {
                         .data = cname_host,
                     });
                 },
-                .MX => {
+                .mx => {
                     if (rdata.len >= 2) {
                         const pref = std.mem.readInt(u16, rdata[0..][0..2], .big);
                         const mx_host = try decodeDomainName(allocator, packet, offset + 2, null);
@@ -475,7 +475,7 @@ pub const Resolver = struct {
                         });
                     }
                 },
-                .TXT => {
+                .txt => {
                     // TXT RDATA consists of one or more <len><text> character strings
                     var txt_res: std.ArrayListUnmanaged(u8) = .empty;
                     errdefer txt_res.deinit(allocator);
@@ -566,7 +566,7 @@ test "net.dns: empty host returns InvalidDomainName and reserved label lengths r
     const resolver = Resolver{};
 
     var buf: [64]u8 = undefined;
-    try testing.expectError(error.InvalidDomainName, buildQuery(1, "", .A, &buf));
+    try testing.expectError(error.InvalidDomainName, buildQuery(1, "", .a, &buf));
     try testing.expectError(error.InvalidDomainName, resolver.lookupIP(testing.allocator, io, ""));
     try testing.expectError(error.InvalidDomainName, resolver.lookupHost(testing.allocator, io, ""));
 

@@ -6,8 +6,6 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Child = std.process.Child;
 
-pub const Error = anyerror;
-
 fn pumpStdin(task_io: Io, in_file: std.Io.File, r_in: *io_mod.Reader) anyerror!void {
     defer in_file.close(task_io);
     var w_scratch: [2048]u8 = undefined;
@@ -89,7 +87,7 @@ pub const Cmd = struct {
 
     /// Run starts the command and waits for it to complete.
     /// Once waiting for the child, cancellation is deferred until the child exits.
-    pub fn run(self: *Cmd, io: Io) Error!Child.Term {
+    pub fn run(self: *Cmd, io: Io) !Child.Term {
         std.debug.assert(self.argv.len > 0);
         std.debug.assert(self.argv[0].len > 0);
 
@@ -190,14 +188,14 @@ pub const Cmd = struct {
         try io.checkCancel();
 
         if (!term.success()) {
-            return Error.ExitError;
+            return error.ExitError;
         }
 
         return term;
     }
 
     /// Output runs the command and returns its standard output.
-    pub fn output(self: *Cmd, io: Io) Error![]u8 {
+    pub fn output(self: *Cmd, io: Io) ![]u8 {
         var out_buf = bytes_mod.Buffer.init(self.allocator);
         errdefer out_buf.deinit();
 
@@ -209,7 +207,7 @@ pub const Cmd = struct {
     }
 
     /// CombinedOutput runs the command and returns its combined standard output and standard error.
-    pub fn combinedOutput(self: *Cmd, io: Io) Error![]u8 {
+    pub fn combinedOutput(self: *Cmd, io: Io) ![]u8 {
         var combined_buf = bytes_mod.Buffer.init(self.allocator);
         errdefer combined_buf.deinit();
 

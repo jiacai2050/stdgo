@@ -52,7 +52,7 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("\n--- 2. RFC 1035 DNS Protocol & Resolver ---\n", .{});
 
     var q_packet: [512]u8 = undefined;
-    const q_len = try dns.buildQuery(0x1234, "mail.example.org", .MX, &q_packet);
+    const q_len = try dns.buildQuery(0x1234, "mail.example.org", .mx, &q_packet);
     std.debug.print("Built DNS MX Query for 'mail.example.org', packet size: {d} bytes\n", .{q_len});
 
     // Spin up a mock authoritative DNS server

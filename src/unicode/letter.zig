@@ -1,11 +1,12 @@
 //! Unicode category classification, casing rules, and simple case folding
 //! conforming to Go's unicode package.
 const std = @import("std");
+const Rune = @import("utf8.zig").Rune;
 
-pub const MaxRune: u21 = 0x10FFFF;
-pub const ReplacementChar: u21 = 0xFFFD;
-pub const MaxASCII: u21 = 0x7F;
-pub const MaxLatin1: u21 = 0xFF;
+pub const MaxRune: Rune = 0x10FFFF;
+pub const ReplacementChar: Rune = 0xFFFD;
+pub const MaxASCII: Rune = 0x7F;
+pub const MaxLatin1: Rune = 0xFF;
 
 /// Range16 represents a range of 16-bit Unicode code points [lo, hi] with a step stride.
 pub const Range16 = struct {
@@ -29,7 +30,7 @@ pub const RangeTable = struct {
 };
 
 /// Is reports whether the rune is in the specified table of ranges.
-pub fn is(table: RangeTable, r: u21) bool {
+pub fn is(table: RangeTable, r: Rune) bool {
     if (r <= 0xFFFF) {
         const r16: u16 = @intCast(r);
         for (table.r16) |range| {
@@ -51,7 +52,7 @@ pub fn is(table: RangeTable, r: u21) bool {
 }
 
 /// IsDigit reports whether the rune is a decimal digit (0-9 or fullwidth/Unicode digits).
-pub fn isDigit(r: u21) bool {
+pub fn isDigit(r: Rune) bool {
     if (r <= MaxLatin1) {
         return r >= '0' and r <= '9';
     }
@@ -63,7 +64,7 @@ pub fn isDigit(r: u21) bool {
 }
 
 /// IsNumber reports whether the rune is a number category (digit or numeric symbol).
-pub fn isNumber(r: u21) bool {
+pub fn isNumber(r: Rune) bool {
     if (isDigit(r)) return true;
     // Roman numerals, fractions, enclosed numbers
     return (r >= 0x2150 and r <= 0x218F) or
@@ -71,7 +72,7 @@ pub fn isNumber(r: u21) bool {
 }
 
 /// IsLetter reports whether the rune is a letter (category L).
-pub fn isLetter(r: u21) bool {
+pub fn isLetter(r: Rune) bool {
     if (r <= MaxLatin1) {
         return (r >= 'a' and r <= 'z') or
             (r >= 'A' and r <= 'Z') or
@@ -91,7 +92,7 @@ pub fn isLetter(r: u21) bool {
 }
 
 /// IsSpace reports whether the rune is a white space character as defined by Unicode.
-pub fn isSpace(r: u21) bool {
+pub fn isSpace(r: Rune) bool {
     if (r <= MaxLatin1) {
         return switch (r) {
             '\t', '\n', 0x0B, 0x0C, '\r', ' ', 0x85, 0xA0 => true,
@@ -110,7 +111,7 @@ pub fn isSpace(r: u21) bool {
 }
 
 /// IsPunct reports whether the rune is a Unicode punctuation character.
-pub fn isPunct(r: u21) bool {
+pub fn isPunct(r: Rune) bool {
     if (r <= MaxLatin1) {
         return switch (r) {
             '!',
@@ -151,13 +152,13 @@ pub fn isPunct(r: u21) bool {
 }
 
 /// IsControl reports whether the rune is a control character (Cc).
-pub fn isControl(r: u21) bool {
+pub fn isControl(r: Rune) bool {
     if (r <= 0x1F or (r >= 0x7F and r <= 0x9F)) return true;
     return false;
 }
 
 /// IsUpper reports whether the rune is an upper case letter.
-pub fn isUpper(r: u21) bool {
+pub fn isUpper(r: Rune) bool {
     if (r <= MaxLatin1) {
         return (r >= 'A' and r <= 'Z') or (r >= 0xC0 and r <= 0xD6) or (r >= 0xD8 and r <= 0xDE);
     }
@@ -167,7 +168,7 @@ pub fn isUpper(r: u21) bool {
 }
 
 /// IsLower reports whether the rune is a lower case letter.
-pub fn isLower(r: u21) bool {
+pub fn isLower(r: Rune) bool {
     if (r <= MaxLatin1) {
         return (r >= 'a' and r <= 'z') or (r >= 0xDF and r <= 0xF6) or (r >= 0xF8 and r <= 0xFF);
     }
@@ -177,7 +178,7 @@ pub fn isLower(r: u21) bool {
 }
 
 /// ToUpper maps the rune to upper case.
-pub fn toUpper(r: u21) u21 {
+pub fn toUpper(r: Rune) Rune {
     if (r <= MaxASCII) {
         if (r >= 'a' and r <= 'z') return r - ('a' - 'A');
         return r;
@@ -190,7 +191,7 @@ pub fn toUpper(r: u21) u21 {
 }
 
 /// ToLower maps the rune to lower case.
-pub fn toLower(r: u21) u21 {
+pub fn toLower(r: Rune) Rune {
     if (r <= MaxASCII) {
         if (r >= 'A' and r <= 'Z') return r + ('a' - 'A');
         return r;
@@ -204,7 +205,7 @@ pub fn toLower(r: u21) u21 {
 
 /// SimpleFold iterates over Unicode code points equivalent under simple case folding.
 /// Successive calls starting with any rune r in an equivalence class cycle through the class.
-pub fn simpleFold(r: u21) u21 {
+pub fn simpleFold(r: Rune) Rune {
     // Special multi-rune folding cycles
     switch (r) {
         'K', 'k' => return if (r == 'K') 'k' else 0x212A, // Kelvin sign K

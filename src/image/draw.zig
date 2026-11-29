@@ -12,8 +12,8 @@ const RGBAImage = image.RGBAImage;
 
 /// Op represents a Porter-Duff compositing operator.
 pub const Op = enum {
-    Over,
-    Src,
+    over,
+    src,
 };
 
 /// Draw aligns src with sp and composites the result into r of dst using op.
@@ -34,7 +34,7 @@ pub fn draw(dst: *RGBAImage, r: Rectangle, src: *const RGBAImage, sp: Point, op:
             const sy = sp.y + (y - r.min.y);
 
             const src_c = src.at(sx, sy);
-            if (op == .Src) {
+            if (op == .src) {
                 dst.set(x, y, src_c);
             } else {
                 // Porter-Duff Over operator with pre-multiplied alpha
@@ -65,7 +65,7 @@ pub fn drawColor(dst: *RGBAImage, r: Rectangle, c: color.RGBA, op: Op) void {
     while (y < clip_r.max.y) : (y += 1) {
         var x = clip_r.min.x;
         while (x < clip_r.max.x) : (x += 1) {
-            if (op == .Src) {
+            if (op == .src) {
                 dst.set(x, y, c);
             } else {
                 const dst_c = dst.at(x, y);
@@ -95,16 +95,16 @@ test "image/draw Src and Over compositing" {
     defer dst.deinit();
 
     // Fill dst with opaque blue
-    drawColor(dst, dst.bounds(), color.RGBA{ .r = 0, .g = 0, .b = 255, .a = 255 }, .Src);
+    drawColor(&dst, dst.bounds(), color.RGBA{ .r = 0, .g = 0, .b = 255, .a = 255 }, .src);
     try testing.expectEqual(color.RGBA{ .r = 0, .g = 0, .b = 255, .a = 255 }, dst.at(0, 0));
 
     // Create src with semi-transparent red (50% red pre-multiplied: r=128, a=128)
     var src = try RGBAImage.init(allocator, Rectangle.rect(0, 0, 2, 2));
     defer src.deinit();
-    drawColor(src, src.bounds(), color.RGBA{ .r = 128, .g = 0, .b = 0, .a = 128 }, .Src);
+    drawColor(&src, src.bounds(), color.RGBA{ .r = 128, .g = 0, .b = 0, .a = 128 }, .src);
 
     // Composite src over top-left quadrant of dst
-    draw(dst, Rectangle.rect(0, 0, 2, 2), src, Point.pt(0, 0), .Over);
+    draw(&dst, Rectangle.rect(0, 0, 2, 2), &src, Point.pt(0, 0), .over);
 
     // Pixel at (0, 0) should blend red (128) and blue (255 * (127/255) = 127)
     const blended = dst.at(0, 0);

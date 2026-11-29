@@ -97,6 +97,7 @@ pub fn copy(dst: *Writer, src: *Reader) anyerror!u64 {
 }
 
 /// copyN copies n bytes (or until an error) from src to dst.
+/// Returns Error.EndOfStream if src reaches EOF before n bytes are copied (matching Go's io.CopyN).
 pub fn copyN(dst: *Writer, src: *Reader, n: i64) anyerror!u64 {
     if (n <= 0) return 0;
     var remaining: u64 = @intCast(n);
@@ -104,10 +105,10 @@ pub fn copyN(dst: *Writer, src: *Reader, n: i64) anyerror!u64 {
     while (remaining > 0) {
         const step: usize = @intCast(@min(remaining, std.math.maxInt(usize)));
         const count = src.stream(dst, .limited(step)) catch |err| switch (err) {
-            error.EndOfStream => return Error.UnexpectedEndOfStream,
+            error.EndOfStream => return Error.EndOfStream,
             else => |e| return e,
         };
-        if (count == 0) return Error.UnexpectedEndOfStream;
+        if (count == 0) return Error.EndOfStream;
         total += count;
         remaining -= count;
     }
@@ -232,6 +233,6 @@ test "io.copyN loops across short streaming chunks" {
     try testing.expectEqual(@as(u64, 10), n);
     try testing.expectEqualStrings("0123456789", dst.buffered());
 
-    // Requesting more than remaining returns UnexpectedEndOfStream.
-    try testing.expectError(Error.UnexpectedEndOfStream, copyN(&dst, one_byte.reader(), 20));
+    // Requesting more than remaining returns EndOfStream (matching Go's io.CopyN returning io.EOF).
+    try testing.expectError(Error.EndOfStream, copyN(&dst, one_byte.reader(), 20));
 }

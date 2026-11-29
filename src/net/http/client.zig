@@ -199,7 +199,7 @@ pub const Client = struct {
             // Copy original headers (stripping body headers if converted to GET,
             // and sensitive headers after cross-origin redirects without mutating req).
             for (req.header.entries.items) |entry| {
-                if (current_method == .GET and req.method != .GET) {
+                if (current_method == .get and req.method != .get) {
                     if (std.ascii.eqlIgnoreCase(entry.name, "Content-Length") or
                         std.ascii.eqlIgnoreCase(entry.name, "Content-Type") or
                         std.ascii.eqlIgnoreCase(entry.name, "Transfer-Encoding"))
@@ -307,13 +307,13 @@ pub const Client = struct {
 
                 switch (resp.status) {
                     .see_other => {
-                        current_method = .GET;
+                        current_method = .get;
                         current_body = null;
                         current_body_reader = null;
                     },
                     .moved_permanently, .found => {
-                        if (current_method == .POST) {
-                            current_method = .GET;
+                        if (current_method == .post) {
+                            current_method = .get;
                             current_body = null;
                             current_body_reader = null;
                         }
@@ -346,13 +346,13 @@ pub const Client = struct {
     }
 
     pub fn get(self: *Client, url: []const u8) !Response {
-        var req = Request.init(self.allocator, .GET, url);
+        var req = Request.init(self.allocator, .get, url);
         defer req.deinit();
         return self.do(&req, .none);
     }
 
     pub fn head(self: *Client, url: []const u8) !Response {
-        var req = Request.init(self.allocator, .HEAD, url);
+        var req = Request.init(self.allocator, .head, url);
         defer req.deinit();
         return self.do(&req, .none);
     }
@@ -363,7 +363,7 @@ pub const Client = struct {
         content_type: []const u8,
         body: []const u8,
     ) !Response {
-        var req = Request.init(self.allocator, .POST, url);
+        var req = Request.init(self.allocator, .post, url);
         defer req.deinit();
         try req.header.set("Content-Type", content_type);
         try req.setBody(body);
@@ -376,7 +376,7 @@ pub const Client = struct {
         content_type: []const u8,
         body: []const u8,
     ) !Response {
-        var req = Request.init(self.allocator, .PUT, url);
+        var req = Request.init(self.allocator, .put, url);
         defer req.deinit();
         try req.header.set("Content-Type", content_type);
         try req.setBody(body);
@@ -384,7 +384,7 @@ pub const Client = struct {
     }
 
     pub fn delete(self: *Client, url: []const u8) !Response {
-        var req = Request.init(self.allocator, .DELETE, url);
+        var req = Request.init(self.allocator, .delete, url);
         defer req.deinit();
         return self.do(&req, .none);
     }
@@ -395,7 +395,7 @@ pub const Client = struct {
         content_type: []const u8,
         body: []const u8,
     ) !Response {
-        var req = Request.init(self.allocator, .PATCH, url);
+        var req = Request.init(self.allocator, .patch, url);
         defer req.deinit();
         try req.header.set("Content-Type", content_type);
         try req.setBody(body);
@@ -523,7 +523,7 @@ test "Client: real https comprehensive API tests on edgebin.liujiacai.net" {
 
     // 2. GET /headers with custom headers
     {
-        var req = Request.init(testing.allocator, .GET, "https://edgebin.liujiacai.net/headers");
+        var req = Request.init(testing.allocator, .get, "https://edgebin.liujiacai.net/headers");
         defer req.deinit();
         try req.header.set("X-Stdgo-Test", "Zig-First-Principles");
 
@@ -797,7 +797,7 @@ test "Client: expired and invalid deadlines fail before request" {
     var c = Client.init(testing.allocator, io, .{});
     defer c.deinit();
 
-    var req = try newRequest(testing.allocator, .GET, "http://127.0.0.1:9", null);
+    var req = try newRequest(testing.allocator, .get, "http://127.0.0.1:9", null);
     defer req.deinit();
     const deadline = deadline_mod.Deadline.after(io, .zero);
     try testing.expectError(error.Timeout, c.do(&req, deadline));
@@ -900,7 +900,7 @@ test "Client: CheckRedirect and cross-origin header stripping" {
     );
     defer testing.allocator.free(start_url);
 
-    var req = try newRequest(testing.allocator, .GET, start_url, null);
+    var req = try newRequest(testing.allocator, .get, start_url, null);
     defer req.deinit();
     try req.setHeader("Authorization", "Bearer sensitive-token");
 
@@ -965,7 +965,7 @@ test "Client: max_redirects exceeded returns error.TooManyRedirects without doub
     );
     defer testing.allocator.free(start_url);
 
-    var req = try newRequest(testing.allocator, .GET, start_url, null);
+    var req = try newRequest(testing.allocator, .get, start_url, null);
     defer req.deinit();
 
     const res = c.do(&req, .none);
@@ -1056,7 +1056,7 @@ test "Client: Streaming request body with Reader and Chunked Transfer-Encoding" 
     defer testing.allocator.free(target_url);
 
     // Create request with body_reader and unknown length (null) -> chunked
-    var req = try newRequestWithReader(testing.allocator, .POST, target_url, &src, null);
+    var req = try newRequestWithReader(testing.allocator, .post, target_url, &src, null);
     defer req.deinit();
 
     var c = Client.init(testing.allocator, io, .{
@@ -1252,7 +1252,7 @@ test "Client: timeout interrupts socket reads and writes" {
                 200 * std.time.ns_per_ms,
         });
         defer client.deinit();
-        var req = Request.init(testing.allocator, if (scenario == .upload) .POST else .GET, url);
+        var req = Request.init(testing.allocator, if (scenario == .upload) .post else .get, url);
         defer req.deinit();
         const upload_size: usize = if (scenario == .upload) 16 * 1024 * 1024 else 0;
         const upload = try testing.allocator.alloc(u8, upload_size);
@@ -1451,7 +1451,7 @@ test "Client: Expect 100-continue handles interim responses and early rejection"
             error.Canceled => {},
             else => std.debug.panic("100-continue test server: {s}", .{@errorName(err)}),
         };
-        var request = Request.init(testing.allocator, .POST, url);
+        var request = Request.init(testing.allocator, .post, url);
         defer request.deinit();
         try request.setBody("abc");
         try request.header.add("Expect", "100-continue");
@@ -1486,7 +1486,7 @@ test "Client: custom round tripper receives the earliest request deadline" {
         .timeout_ns = 30 * std.time.ns_per_s,
     });
     defer client.deinit();
-    var req = Request.init(testing.allocator, .GET, "http://example.test/");
+    var req = Request.init(testing.allocator, .get, "http://example.test/");
     defer req.deinit();
 
     const deadline = deadline_mod.Deadline.after(io, .fromSeconds(1));
@@ -1625,7 +1625,7 @@ test "Client: cancellation interrupts a timed socket write" {
     };
     const Worker = struct {
         fn run(client: *Client, url: []const u8, payload: []const u8) !void {
-            var request = Request.init(client.allocator, .POST, url);
+            var request = Request.init(client.allocator, .post, url);
             defer request.deinit();
             try request.setBody(payload);
             var response = try client.do(&request, .none);

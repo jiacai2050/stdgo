@@ -1276,7 +1276,7 @@ fn valueToString(allocator: Allocator, val: Value) anyerror![]const u8 {
 
 /// Must is a helper that wraps a call to a function returning (*Template, error)
 /// and panics if the error is non-null. It is intended for use in variable initializations.
-pub fn Must(tmpl: anyerror!*Template) *Template {
+pub fn must(tmpl: anyerror!*Template) *Template {
     return tmpl catch |err| @panic(@errorName(err));
 }
 

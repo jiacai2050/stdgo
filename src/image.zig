@@ -132,7 +132,7 @@ pub const RGBAImage = struct {
     rect: Rectangle,
     allocator: ?Allocator = null,
 
-    pub fn init(alloc: Allocator, r: Rectangle) !*RGBAImage {
+    pub fn init(alloc: Allocator, r: Rectangle) !RGBAImage {
         const w = @max(0, r.dx());
         const h = @max(0, r.dy());
         const w_u: usize = @intCast(w);
@@ -144,20 +144,18 @@ pub const RGBAImage = struct {
         errdefer alloc.free(pix);
         @memset(pix, 0);
 
-        const img = try alloc.create(RGBAImage);
-        img.* = .{
+        return .{
             .pix = pix,
             .stride = stride,
             .rect = r,
             .allocator = alloc,
         };
-        return img;
     }
 
     pub fn deinit(self: *RGBAImage) void {
         if (self.allocator) |alloc| {
             alloc.free(self.pix);
-            alloc.destroy(self);
+            self.allocator = null;
         }
     }
 
@@ -225,7 +223,7 @@ pub const GrayImage = struct {
     rect: Rectangle,
     allocator: ?Allocator = null,
 
-    pub fn init(alloc: Allocator, r: Rectangle) !*GrayImage {
+    pub fn init(alloc: Allocator, r: Rectangle) !GrayImage {
         const w = @max(0, r.dx());
         const h = @max(0, r.dy());
         const stride: usize = @intCast(w);
@@ -236,20 +234,18 @@ pub const GrayImage = struct {
         errdefer alloc.free(pix);
         @memset(pix, 0);
 
-        const img = try alloc.create(GrayImage);
-        img.* = .{
+        return .{
             .pix = pix,
             .stride = stride,
             .rect = r,
             .allocator = alloc,
         };
-        return img;
     }
 
     pub fn deinit(self: *GrayImage) void {
         if (self.allocator) |alloc| {
             alloc.free(self.pix);
-            alloc.destroy(self);
+            self.allocator = null;
         }
     }
 

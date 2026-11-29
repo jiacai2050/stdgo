@@ -40,7 +40,7 @@ pub fn main(init: std.process.Init) !void {
     // -------------------------------------------------------------
     std.debug.print("\n[2] unicode.utf16 Demo:\n", .{});
     // Musical Symbol G Clef: U+1D11E (requires surrogate pair) and CJK '文' U+6587 (BMP)
-    const runes = [_]u32{ 0x1D11E, 0x6587, 'A' };
+    const runes = [_]stdgo.Rune{ 0x1D11E, 0x6587, 'A' };
     const u16_encoded = try stdgo.unicode.utf16.encode(allocator, &runes);
     defer allocator.free(u16_encoded);
 
@@ -54,7 +54,7 @@ pub fn main(init: std.process.Init) !void {
 
     const u16_decoded = try stdgo.unicode.utf16.decode(allocator, u16_encoded);
     defer allocator.free(u16_decoded);
-    std.debug.print("    Decoded matches original?  = {}\n", .{std.mem.eql(u32, &runes, u16_decoded)});
+    std.debug.print("    Decoded matches original?  = {}\n", .{std.mem.eql(stdgo.Rune, &runes, u16_decoded)});
 
     // -------------------------------------------------------------
     // 3. html: String Escaping & Entity Unescaping
@@ -75,7 +75,7 @@ pub fn main(init: std.process.Init) !void {
     // -------------------------------------------------------------
     std.debug.print("\n[4] image.gif Demo:\n", .{});
     // Create an 8x8 colored checkerboard image
-    const gif_img = try stdgo.image.RGBAImage.init(allocator, stdgo.image.Rectangle.rect(0, 0, 8, 8));
+    var gif_img = try stdgo.image.RGBAImage.init(allocator, stdgo.image.Rectangle.rect(0, 0, 8, 8));
     defer gif_img.deinit();
 
     const c_blue = stdgo.image.color.RGBA{ .r = 0, .g = 120, .b = 215, .a = 255 };
@@ -88,12 +88,12 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    const gif_bytes = try stdgo.image.gif.encode(allocator, gif_img);
+    const gif_bytes = try stdgo.image.gif.encode(allocator, &gif_img);
     defer allocator.free(gif_bytes);
 
     std.debug.print("    Encoded GIF89a payload size: {d} bytes (magic: {s})\n", .{ gif_bytes.len, gif_bytes[0..6] });
 
-    const decoded_gif = try stdgo.image.gif.decode(allocator, gif_bytes);
+    var decoded_gif = try stdgo.image.gif.decode(allocator, gif_bytes);
     defer decoded_gif.deinit();
 
     std.debug.print("    Decoded GIF dimensions:     {d}x{d}\n", .{ decoded_gif.rect.dx(), decoded_gif.rect.dy() });

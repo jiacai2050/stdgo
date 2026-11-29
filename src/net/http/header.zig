@@ -33,12 +33,11 @@ pub const Header = struct {
         self.entries.deinit(self.allocator);
     }
 
+    /// get returns the first value associated with the given key, matching Go's http.Header.Get.
     pub fn get(self: *const Header, name: []const u8) ?[]const u8 {
-        var i: usize = self.entries.items.len;
-        while (i > 0) {
-            i -= 1;
-            if (isCaseInsensitiveEqual(self.entries.items[i].name, name)) {
-                return self.entries.items[i].value;
+        for (self.entries.items) |entry| {
+            if (isCaseInsensitiveEqual(entry.name, name)) {
+                return entry.value;
             }
         }
         return null;
@@ -55,7 +54,7 @@ pub const Header = struct {
                     replaced = true;
                     i += 1;
                 } else {
-                    _ = self.entries.swapRemove(i);
+                    _ = self.entries.orderedRemove(i);
                 }
             } else {
                 i += 1;
@@ -74,7 +73,7 @@ pub const Header = struct {
         var i: usize = 0;
         while (i < self.entries.items.len) {
             if (isCaseInsensitiveEqual(self.entries.items[i].name, name)) {
-                _ = self.entries.swapRemove(i);
+                _ = self.entries.orderedRemove(i);
             } else {
                 i += 1;
             }

@@ -39,14 +39,14 @@ fn shouldEscape(c: u8, mode: EscapeMode) bool {
 }
 
 /// QueryEscape escapes the string, making it safe to be placed in a URL query.
-/// Returns s directly without allocation if no escaping is needed.
-pub fn queryEscape(allocator: Allocator, s: []const u8) Allocator.Error![]const u8 {
+/// Caller owns the returned slice and must free it with `allocator.free`.
+pub fn queryEscape(allocator: Allocator, s: []const u8) Allocator.Error![]u8 {
     return escape(allocator, s, .query);
 }
 
 /// PathEscape escapes the string, making it safe to be placed in a URL path segment.
-/// Returns s directly without allocation if no escaping is needed.
-pub fn pathEscape(allocator: Allocator, s: []const u8) Allocator.Error![]const u8 {
+/// Caller owns the returned slice and must free it with `allocator.free`.
+pub fn pathEscape(allocator: Allocator, s: []const u8) Allocator.Error![]u8 {
     return escape(allocator, s, .path);
 }
 
@@ -94,11 +94,11 @@ fn escapeInto(dest: []u8, s: []const u8, mode: EscapeMode) void {
     assert(j == dest.len);
 }
 
-fn escape(allocator: Allocator, s: []const u8, mode: EscapeMode) Allocator.Error![]const u8 {
+fn escape(allocator: Allocator, s: []const u8, mode: EscapeMode) Allocator.Error![]u8 {
     var has_space_query = false;
     const extra = countEscapeExtra(s, mode, &has_space_query);
     if (extra == 0 and !has_space_query) {
-        return s;
+        return try allocator.dupe(u8, s);
     }
 
     const t = try allocator.alloc(u8, s.len + extra);
@@ -241,11 +241,11 @@ pub const Values = struct {
                 }
                 first = false;
                 const ek = try queryEscape(allocator, entry.key);
-                defer if (ek.ptr != entry.key.ptr) allocator.free(ek);
+                defer allocator.free(ek);
                 _ = try buf.write(ek);
                 try buf.writeByte('=');
                 const ev = try queryEscape(allocator, val);
-                defer if (ev.ptr != val.ptr) allocator.free(ev);
+                defer allocator.free(ev);
                 _ = try buf.write(ev);
             }
         }
@@ -350,7 +350,7 @@ test "net.url escape and unescape" {
 
     const raw = "hello world & foo=bar/baz";
     const q_esc = try queryEscape(testing.allocator, raw);
-    defer if (q_esc.ptr != raw.ptr) testing.allocator.free(q_esc);
+    defer testing.allocator.free(q_esc);
     try testing.expectEqualStrings("hello+world+%26+foo%3Dbar%2Fbaz", q_esc);
 
     const q_unesc = try queryUnescape(testing.allocator, q_esc);
@@ -358,16 +358,18 @@ test "net.url escape and unescape" {
     try testing.expectEqualStrings(raw, q_unesc);
 }
 
-test "net.url escape zero allocation on clean input and buf variants" {
+test "net.url escape owned allocation and buf variants" {
     const testing = std.testing;
 
     const clean = "simple_identifier_123";
     const esc = try queryEscape(testing.allocator, clean);
-    try testing.expectEqual(clean.ptr, esc.ptr);
+    defer testing.allocator.free(esc);
+    try testing.expectEqualStrings(clean, esc);
 
     const path_clean = "/usr/local/bin";
     const p_esc = try pathEscape(testing.allocator, path_clean);
-    try testing.expectEqual(path_clean.ptr, p_esc.ptr);
+    defer testing.allocator.free(p_esc);
+    try testing.expectEqualStrings(path_clean, p_esc);
 
     var buf: [64]u8 = undefined;
     const q_buf = queryEscapeBuf(&buf, "hello world");

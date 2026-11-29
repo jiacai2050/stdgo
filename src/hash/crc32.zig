@@ -14,7 +14,8 @@ pub const Castagnoli: u32 = 0x82f63b78;
 pub const Koopman: u32 = 0xeb31d82e;
 
 /// The size of a CRC-32 checksum in bytes.
-pub const Size: usize = 4;
+const crc32 = @This();
+pub const size: usize = 4;
 
 /// Table is a 256-word lookup table for polynomial division.
 pub const Table = [256]u32;
@@ -37,9 +38,9 @@ pub fn makeTable(poly: u32) Table {
     return t;
 }
 
-pub const IEEETable: Table = makeTable(IEEE);
-pub const CastagnoliTable: Table = makeTable(Castagnoli);
-pub const KoopmanTable: Table = makeTable(Koopman);
+pub const ieee_table: Table = makeTable(IEEE);
+pub const castagnoli_table: Table = makeTable(Castagnoli);
+pub const koopman_table: Table = makeTable(Koopman);
 
 /// update returns the result of adding the bytes in p to the crc.
 pub fn update(crc_in: u32, tab: *const Table, p: []const u8) u32 {
@@ -58,7 +59,7 @@ pub fn checksum(data: []const u8, tab: *const Table) u32 {
 
 /// checksumIEEE returns the CRC-32 checksum of data using the IEEE polynomial.
 pub fn checksumIEEE(data: []const u8) u32 {
-    return update(0, &IEEETable, data);
+    return update(0, &ieee_table, data);
 }
 
 /// Digest implements the streaming CRC-32 state.
@@ -74,7 +75,7 @@ pub const Digest = struct {
     }
 
     pub fn initIEEE() Digest {
-        return init(&IEEETable);
+        return init(&ieee_table);
     }
 
     pub fn reset(self: *Digest) void {
@@ -91,7 +92,7 @@ pub const Digest = struct {
     }
 
     pub fn size(_: *const Digest) usize {
-        return Size;
+        return crc32.size;
     }
 
     pub fn blockSize(_: *const Digest) usize {
@@ -144,7 +145,7 @@ pub const Digest = struct {
     }
 
     fn vtableSize(_: *anyopaque) usize {
-        return Size;
+        return crc32.size;
     }
 
     fn vtableBlockSize(_: *anyopaque) usize {
@@ -170,11 +171,11 @@ pub fn newIEEE() Digest {
 test "crc32: checksum IEEE and Castagnoli test vectors" {
     // Official test vector for "123456789"
     try testing.expectEqual(@as(u32, 0xcbf43926), checksumIEEE("123456789"));
-    try testing.expectEqual(@as(u32, 0xe3069283), checksum("123456789", &CastagnoliTable));
+    try testing.expectEqual(@as(u32, 0xe3069283), checksum("123456789", &castagnoli_table));
 
     // Empty input
     try testing.expectEqual(@as(u32, 0x0), checksumIEEE(""));
-    try testing.expectEqual(@as(u32, 0x0), checksum("", &CastagnoliTable));
+    try testing.expectEqual(@as(u32, 0x0), checksum("", &castagnoli_table));
 }
 
 test "crc32: streaming Digest and Hash32 interface" {

@@ -11,7 +11,7 @@ pub const Regexp = struct {
     allocator: Allocator,
     prog: prog_mod.Prog,
 
-    pub fn compile(allocator: Allocator, expr: []const u8) anyerror!Regexp {
+    pub fn compile(allocator: Allocator, expr: []const u8) (Error || Allocator.Error)!Regexp {
         const prog = try compile_mod.Compiler.compile(allocator, expr);
         return .{
             .allocator = allocator,

@@ -179,14 +179,14 @@ test "stdgo integration: tar + crypto.sha256 streaming hash" {
     const ent = (try tr.next()).?;
     try t.expectEqualStrings("payload.bin", ent.name);
 
-    var sha_digest = crypto.sha256.New();
+    var sha_digest = crypto.sha256.new();
     const copied = try io.copy(sha_digest.writer(), tr.reader());
     try t.expectEqual(@as(u64, payload.len), copied);
 
     var final_hash: [32]u8 = undefined;
     sha_digest.sum(&final_hash);
 
-    const expected_hash = crypto.sha256.Sum256(payload);
+    const expected_hash = crypto.sha256.sum256(payload);
     try t.expectEqualStrings(&expected_hash, &final_hash);
 }
 
@@ -278,7 +278,7 @@ test "stdgo integration: net.http Request and Header" {
 
     var req = try net.http.newRequest(
         t.allocator,
-        .POST,
+        .post,
         "http://127.0.0.1:8080/api/login",
         "{\"user\":\"admin\"}",
     );

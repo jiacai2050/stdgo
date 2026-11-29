@@ -9,10 +9,7 @@ pub const Index = struct {
     data: []const u8,
     sa: []usize,
 
-    pub fn create(allocator: Allocator, data: []const u8) !*Index {
-        const self = try allocator.create(Index);
-        errdefer allocator.destroy(self);
-
+    pub fn init(allocator: Allocator, data: []const u8) !Index {
         const owned_data = try allocator.dupe(u8, data);
         errdefer allocator.free(owned_data);
 
@@ -35,19 +32,16 @@ pub const Index = struct {
 
         std.mem.sort(usize, sa, Context{ .d = owned_data }, Context.less);
 
-        self.* = .{
+        return .{
             .allocator = allocator,
             .data = owned_data,
             .sa = sa,
         };
-
-        return self;
     }
 
     pub fn deinit(self: *Index) void {
         self.allocator.free(self.sa);
         self.allocator.free(self.data);
-        self.allocator.destroy(self);
     }
 
     pub fn bytes(self: *const Index) []const u8 {
@@ -126,8 +120,8 @@ pub const Index = struct {
 };
 
 /// New creates a new Index for data.
-pub fn new(allocator: Allocator, data: []const u8) !*Index {
-    return Index.create(allocator, data);
+pub fn new(allocator: Allocator, data: []const u8) !Index {
+    return Index.init(allocator, data);
 }
 
 test "index/suffixarray: create, lookup, and findAllIndex" {

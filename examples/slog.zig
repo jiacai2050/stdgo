@@ -19,7 +19,7 @@ pub fn main(init: std.process.Init) !void {
     var text_buf = bytes.Buffer.init(gpa);
     defer text_buf.deinit();
 
-    var text_handler = slog.TextHandler.init(text_buf.writer(), .Info);
+    var text_handler = slog.TextHandler.init(text_buf.writer(), .info);
     var text_logger = slog.Logger.init(text_handler.handler(), init.io);
 
     try text_logger.info("server started", &.{
@@ -33,7 +33,7 @@ pub fn main(init: std.process.Init) !void {
         slog.Attr.int("threshold_pct", 80),
     });
 
-    // Debug is below min_level (.Info), so it gets filtered out
+    // Debug is below min_level (.info), so it gets filtered out
     try text_logger.debug("this debug message is ignored", &.{});
 
     std.debug.print("{s}\n", .{text_buf.string()});
@@ -43,7 +43,7 @@ pub fn main(init: std.process.Init) !void {
     var json_buf = bytes.Buffer.init(gpa);
     defer json_buf.deinit();
 
-    var json_handler = slog.JSONHandler.init(json_buf.writer(), .Debug);
+    var json_handler = slog.JSONHandler.init(json_buf.writer(), .debug);
     var json_logger = slog.Logger.init(json_handler.handler(), init.io);
 
     try json_logger.info("user signup completed", &.{
@@ -64,7 +64,7 @@ pub fn main(init: std.process.Init) !void {
     var scoped_buf = bytes.Buffer.init(gpa);
     defer scoped_buf.deinit();
 
-    var scoped_handler = slog.TextHandler.init(scoped_buf.writer(), .Info);
+    var scoped_handler = slog.TextHandler.init(scoped_buf.writer(), .info);
     const base_logger = slog.Logger.init(scoped_handler.handler(), init.io);
 
     // Bind request_id and trace_id to all subsequent log lines

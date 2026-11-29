@@ -803,7 +803,7 @@ pub const Transport = struct {
             var content_length: u64 = 0;
             var can_keep_alive = sent_body;
 
-            const no_body_response = req.method == .HEAD or
+            const no_body_response = req.method == .head or
                 head.status_code == 204 or
                 head.status_code == 304 or
                 (head.status_code >= 100 and head.status_code < 200);

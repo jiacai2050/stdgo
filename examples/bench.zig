@@ -22,7 +22,7 @@ pub fn main(init: std.process.Init) !void {
     const payload: [2048]u8 = @splat('a');
     const sha_res = try bench.run(io, @as([]const u8, &payload), struct {
         fn work(data: []const u8) !void {
-            const digest = sha256.Sum256(data);
+            const digest = sha256.sum256(data);
             bench.blackBox(&digest);
         }
     }.work, .{

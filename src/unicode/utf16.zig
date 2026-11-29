@@ -4,32 +4,33 @@
 const std = @import("std");
 const mem = std.mem;
 const Allocator = mem.Allocator;
+const Rune = @import("utf8.zig").Rune;
 
 /// The Unicode replacement character, U+FFFD.
-pub const ReplacementChar: u21 = 0xFFFD;
+pub const ReplacementChar: Rune = 0xFFFD;
 
 /// The maximum valid Unicode code point.
-pub const MaxRune: u21 = 0x10FFFF;
+pub const MaxRune: Rune = 0x10FFFF;
 
-const surr1: u32 = 0xd800;
-const surr2: u32 = 0xdc00;
-const surr3: u32 = 0xe000;
-const surr_self: u32 = 0x10000;
+const surr1: Rune = 0xd800;
+const surr2: Rune = 0xdc00;
+const surr3: Rune = 0xe000;
+const surr_self: Rune = 0x10000;
 
 /// IsSurrogate reports whether the specified Unicode code point
 /// can appear in a surrogate pair.
-pub fn isSurrogate(r: u32) bool {
+pub fn isSurrogate(r: Rune) bool {
     return surr1 <= r and r < surr3;
 }
 
 /// DecodeRune returns the UTF-16 decoding of a surrogate pair.
 /// If the pair is not a valid UTF-16 surrogate pair, DecodeRune returns
 /// the Unicode replacement character U+FFFD.
-pub fn decodeRune(r1: u16, r2: u16) u32 {
-    const r1_32: u32 = r1;
-    const r2_32: u32 = r2;
-    if (surr1 <= r1_32 and r1_32 < surr2 and surr2 <= r2_32 and r2_32 < surr3) {
-        return (((r1_32 - surr1) << 10) | (r2_32 - surr2)) + surr_self;
+pub fn decodeRune(r1: u16, r2: u16) Rune {
+    const r1_rune: Rune = r1;
+    const r2_rune: Rune = r2;
+    if (surr1 <= r1_rune and r1_rune < surr2 and surr2 <= r2_rune and r2_rune < surr3) {
+        return (((r1_rune - surr1) << 10) | (r2_rune - surr2)) + surr_self;
     }
     return ReplacementChar;
 }
@@ -37,7 +38,7 @@ pub fn decodeRune(r1: u16, r2: u16) u32 {
 /// EncodeRune returns the UTF-16 surrogate pair for the given code point.
 /// If the rune is not a valid Unicode code point that requires a surrogate pair,
 /// EncodeRune returns (ReplacementChar, ReplacementChar).
-pub fn encodeRune(r: u32) struct { r1: u16, r2: u16 } {
+pub fn encodeRune(r: Rune) struct { r1: u16, r2: u16 } {
     if (r < surr_self or r > MaxRune) {
         return .{ .r1 = @intCast(ReplacementChar), .r2 = @intCast(ReplacementChar) };
     }
@@ -48,7 +49,7 @@ pub fn encodeRune(r: u32) struct { r1: u16, r2: u16 } {
 }
 
 /// Encode returns the UTF-16 encoding of the Unicode code points s.
-pub fn encode(allocator: Allocator, s: []const u32) ![]u16 {
+pub fn encode(allocator: Allocator, s: []const Rune) ![]u16 {
     var out = std.ArrayList(u16).empty;
     defer out.deinit(allocator);
 
@@ -68,8 +69,8 @@ pub fn encode(allocator: Allocator, s: []const u32) ![]u16 {
 }
 
 /// Decode returns the Unicode code points represented by the UTF-16 encoding s.
-pub fn decode(allocator: Allocator, s: []const u16) ![]u32 {
-    var out = std.ArrayList(u32).empty;
+pub fn decode(allocator: Allocator, s: []const u16) ![]Rune {
+    var out = std.ArrayList(Rune).empty;
     defer out.deinit(allocator);
 
     var i: usize = 0;
@@ -103,7 +104,7 @@ test "utf16 surrogate checks and rune encoding" {
     try testing.expect(!isSurrogate(0xe000));
 
     // Musical symbol G Clef: U+1D11E
-    const g_clef: u32 = 0x1D11E;
+    const g_clef: Rune = 0x1D11E;
     const pair = encodeRune(g_clef);
     try testing.expectEqual(@as(u16, 0xD834), pair.r1);
     try testing.expectEqual(@as(u16, 0xDD1E), pair.r2);
@@ -120,7 +121,7 @@ test "utf16 encode and decode slice" {
     const allocator = testing.allocator;
 
     // "Hello, 世界" + G Clef (0x1D11E)
-    const runes = [_]u32{ 'H', 'e', 'l', 'l', 'o', ',', ' ', 0x4E16, 0x754C, 0x1D11E };
+    const runes = [_]Rune{ 'H', 'e', 'l', 'l', 'o', ',', ' ', 0x4E16, 0x754C, 0x1D11E };
 
     const encoded = try encode(allocator, &runes);
     defer allocator.free(encoded);
@@ -133,7 +134,7 @@ test "utf16 encode and decode slice" {
     const decoded = try decode(allocator, encoded);
     defer allocator.free(decoded);
 
-    try testing.expectEqualSlices(u32, &runes, decoded);
+    try testing.expectEqualSlices(Rune, &runes, decoded);
 }
 
 test "utf16 decode unpaired surrogates" {
@@ -146,5 +147,5 @@ test "utf16 decode unpaired surrogates" {
 
     try testing.expectEqual(@as(usize, 2), decoded.len);
     try testing.expectEqual(ReplacementChar, decoded[0]);
-    try testing.expectEqual(@as(u32, 'a'), decoded[1]);
+    try testing.expectEqual(@as(Rune, 'a'), decoded[1]);
 }
