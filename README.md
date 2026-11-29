@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jiacai2050/stdgo/actions/workflows/ci.yml/badge.svg)](https://github.com/jiacai2050/stdgo/actions/workflows/ci.yml)
 [![Docs](https://github.com/jiacai2050/stdgo/actions/workflows/docs.yml/badge.svg)](https://jiacai2050.github.io/stdgo/)
-[![Zig Version](https://img.shields.io/badge/zig-0.17.0-blue.svg)](https://ziglang.org/download/0.17.0/release-notes.html)
+[![Zig Version](https://img.shields.io/badge/zig-0.17.x-blue.svg)](https://ziglang.org/download/0.17.0/release-notes.html)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Bring Go standard library ergonomics, unified streaming abstractions (`io.Reader` / `io.Writer`), and high-utility packages to **Zig 0.17** — with zero hidden global state, explicit dependency injection, and zero C dependencies by default (optional `-Dsqlite=true` for SQLite).
@@ -198,7 +198,7 @@ zig build run-examples
 
 ## Building & Testing
 
-This project targets **Zig 0.17.0** with strict memory leak detection and assertions enabled:
+This project targets **Zig 0.17.x** with strict memory leak detection and assertions enabled:
 
 ```bash
 # Run all unit and integration tests (zero C dependencies)

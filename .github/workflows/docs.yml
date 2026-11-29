@@ -28,12 +28,34 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Zig
         uses: mlugg/setup-zig@v2
 
-      - name: Generate Zig documentation
-        run: zig build docs
+      - name: Generate API documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          latest_tag="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+          if [[ -z "$latest_tag" ]]; then
+            echo "No tagged release found" >&2
+            exit 1
+          fi
+
+          mkdir -p site/main "site/$latest_tag"
+
+          zig build docs
+          cp -R zig-out/docs/. site/main/
+
+          cp docs/index.html site/index.html
+          sed -i "s/__LATEST_TAG__/$latest_tag/g" site/index.html
+
+          git checkout --detach "$latest_tag"
+          zig build docs
+          cp -R zig-out/docs/. "site/$latest_tag/"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -41,7 +63,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: zig-out/docs
+          path: site
 
       - name: Deploy to GitHub Pages
         id: deployment

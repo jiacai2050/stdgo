@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="API documentation for stdgo — Go standard library ergonomics built on native Zig 0.17 foundations.">
+    <meta name="color-scheme" content="light dark">
+    <title>stdgo — Go ergonomics, Zig foundations</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("stdgo-theme");
+          if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #fafaf9;
+        --bg-elevated: #ffffff;
+        --bg-subtle: #f4f4f2;
+        --bg-code: #14161a;
+        --bg-code-bar: #1b1e24;
+        --text: #18181b;
+        --text-secondary: #52525b;
+        --text-muted: #71717a;
+        --border: #e4e4e7;
+        --border-strong: #d4d4d8;
+        --zig: #d97706;
+        --zig-soft: rgba(217, 119, 6, 0.1);
+        --zig-border: rgba(217, 119, 6, 0.28);
+        --go: #0284c7;
+        --go-soft: rgba(2, 132, 199, 0.1);
+        --go-border: rgba(2, 132, 199, 0.28);
+        --accent-fg: #ffffff;
+        --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
+        --shadow-md: 0 10px 30px -12px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.04);
+        --shadow-code: 0 20px 48px -20px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(24, 24, 27, 0.08);
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --font-mono: "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0c0d10;
+          --bg-elevated: #13151a;
+          --bg-subtle: #191c22;
+          --bg-code: #101217;
+          --bg-code-bar: #171a21;
+          --text: #f4f4f5;
+          --text-secondary: #a1a1aa;
+          --text-muted: #71717a;
+          --border: #23262f;
+          --border-strong: #323643;
+          --zig: #f59e0b;
+          --zig-soft: rgba(245, 158, 11, 0.12);
+          --zig-border: rgba(245, 158, 11, 0.32);
+          --go: #38bdf8;
+          --go-soft: rgba(56, 189, 248, 0.12);
+          --go-border: rgba(56, 189, 248, 0.32);
+          --accent-fg: #09090b;
+          --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+          --shadow-md: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
+          --shadow-code: 0 24px 54px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+        }
+      }
+
+      :root[data-theme="dark"] {
+        --bg: #0c0d10;
+        --bg-elevated: #13151a;
+        --bg-subtle: #191c22;
+        --bg-code: #101217;
+        --bg-code-bar: #171a21;
+        --text: #f4f4f5;
+        --text-secondary: #a1a1aa;
+        --text-muted: #71717a;
+        --border: #23262f;
+        --border-strong: #323643;
+        --zig: #f59e0b;
+        --zig-soft: rgba(245, 158, 11, 0.12);
+        --zig-border: rgba(245, 158, 11, 0.32);
+        --go: #38bdf8;
+        --go-soft: rgba(56, 189, 248, 0.12);
+        --go-border: rgba(56, 189, 248, 0.32);
+        --accent-fg: #09090b;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
+        --shadow-code: 0 24px 54px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--bg);
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.6;
+        background:
+          radial-gradient(900px 420px at 12% -8%, var(--go-soft), transparent 65%),
+          radial-gradient(760px 380px at 88% -6%, var(--zig-soft), transparent 65%),
+          var(--bg);
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      code,
+      pre {
+        font-family: var(--font-mono);
+      }
+
+      .container {
+        width: min(1120px, calc(100% - 40px));
+        margin: 0 auto;
+      }
+
+      /* Top navigation */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 64px;
+        gap: 1rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        font-weight: 700;
+        font-size: 1.02rem;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-mark {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--text);
+        color: var(--bg);
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .brand-mark::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--go), var(--zig));
+      }
+
+      .brand-version {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        padding: 0.14rem 0.45rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+      }
+
+      .nav-group {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      .nav-link {
+        padding: 0.42rem 0.72rem;
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        font-weight: 500;
+        transition: color 150ms ease, background-color 150ms ease;
+      }
+
+      .nav-link:hover,
+      .nav-link:focus-visible {
+        color: var(--text);
+        background: var(--bg-subtle);
+        outline: none;
+      }
+
+      .theme-toggle {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin-left: 0.35rem;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--bg-elevated);
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+      }
+
+      .theme-toggle:hover,
+      .theme-toggle:focus-visible {
+        color: var(--text);
+        border-color: var(--border-strong);
+        background: var(--bg-subtle);
+        outline: none;
+      }
+
+      .theme-toggle svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      /* Hero */
+      main {
+        padding: 4.5rem 0 5.5rem;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 3.5rem;
+        align-items: center;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.3rem 0.72rem;
+        margin-bottom: 1.35rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        box-shadow: var(--shadow-sm);
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+        font-weight: 500;
+      }
+
+      .badge-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--zig);
+      }
+
+      .badge strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(2.5rem, 5.2vw, 3.85rem);
+        font-weight: 750;
+        line-height: 1.08;
+        letter-spacing: -0.04em;
+      }
+
+      .hero h1 .accent-go {
+        color: var(--go);
+      }
+
+      .hero h1 .accent-zig {
+        color: var(--zig);
+      }
+
+      .hero-desc {
+        margin: 1.35rem 0 0;
+        max-width: 540px;
+        color: var(--text-secondary);
+        font-size: 1.07rem;
+        line-height: 1.68;
+      }
+
+      .hero-desc code {
+        font-size: 0.9em;
+        padding: 0.12rem 0.38rem;
+        border-radius: 6px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 2rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.92rem;
+        font-weight: 600;
+        border: 1px solid transparent;
+        transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--go);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: var(--text);
+        color: var(--bg);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+      }
+
+      .btn-secondary {
+        background: var(--bg-elevated);
+        color: var(--text);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .btn-secondary:hover {
+        transform: translateY(-1px);
+        background: var(--bg-subtle);
+      }
+
+      .btn .tag-pill {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 500;
+        opacity: 0.78;
+      }
+
+      /* Install command bar */
+      .install-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        max-width: 540px;
+        padding: 0.55rem 0.65rem 0.55rem 0.9rem;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .install-cmd {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+        overflow-x: auto;
+        white-space: nowrap;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        scrollbar-width: none;
+      }
+
+      .install-cmd::-webkit-scrollbar {
+        display: none;
+      }
+
+      .install-prompt {
+        color: var(--zig);
+        user-select: none;
+        font-weight: 700;
+      }
+
+      .copy-btn {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.32rem 0.6rem;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+        font-family: var(--font-sans);
+        font-size: 0.76rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+      }
+
+      .copy-btn:hover,
+      .copy-btn:focus-visible {
+        color: var(--text);
+        border-color: var(--border-strong);
+        outline: none;
+      }
+
+      /* Code Showcase Panel */
+      .code-panel {
+        border-radius: var(--radius-lg);
+        background: var(--bg-code);
+        box-shadow: var(--shadow-code);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+        color: #e4e4e7;
+      }
+
+      .code-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.6rem 0.85rem;
+        background: var(--bg-code-bar);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      }
+
+      .code-tabs {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      .code-tab {
+        padding: 0.32rem 0.68rem;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: #8f96a3;
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 140ms ease, background-color 140ms ease;
+      }
+
+      .code-tab:hover {
+        color: #d4d4d8;
+      }
+
+      .code-tab[aria-selected="true"] {
+        color: #f4f4f5;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .code-copy {
+        padding: 0.28rem 0.58rem;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        color: #a1a1aa;
+        font-family: var(--font-sans);
+        font-size: 0.74rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 140ms ease, background-color 140ms ease;
+      }
+
+      .code-copy:hover {
+        color: #f4f4f5;
+        background: rgba(255, 255, 255, 0.09);
+      }
+
+      .code-body {
+        margin: 0;
+        padding: 1.35rem 1.4rem;
+        overflow-x: auto;
+        font-size: 0.82rem;
+        line-height: 1.78;
+        color: #e4e4e7;
+        tab-size: 4;
+      }
+
+      .code-body[hidden] {
+        display: none;
+      }
+
+      .tok-cm { color: #737b8c; font-style: italic; }
+      .tok-kw { color: #c084fc; }
+      .tok-ty { color: #38bdf8; }
+      .tok-fn { color: #fbbf24; }
+      .tok-st { color: #86efac; }
+      .tok-nu { color: #fb923c; }
+
+      .code-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.6rem 1.2rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        background: rgba(255, 255, 255, 0.015);
+        font-size: 0.75rem;
+        color: #8f96a3;
+      }
+
+      .code-footer span {
+        font-family: var(--font-mono);
+      }
+
+      /* Sections */
+      .section {
+        margin-top: 5.5rem;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .section-kicker {
+        margin: 0 0 0.35rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--go);
+      }
+
+      .section-head h2 {
+        margin: 0;
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 0.92rem;
+      }
+
+      /* Documentation Version Cards */
+      .docs-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+      }
+
+      .doc-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1.5rem;
+        padding: 1.75rem;
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        box-shadow: var(--shadow-sm);
+        transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      .doc-card:hover,
+      .doc-card:focus-visible {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-md);
+        outline: none;
+      }
+
+      .doc-card.stable:hover,
+      .doc-card.stable:focus-visible {
+        border-color: var(--go-border);
+      }
+
+      .doc-card.dev:hover,
+      .doc-card.dev:focus-visible {
+        border-color: var(--zig-border);
+      }
+
+      .doc-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .doc-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.24rem 0.62rem;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+
+      .doc-card.stable .doc-pill {
+        color: var(--go);
+        background: var(--go-soft);
+        border: 1px solid var(--go-border);
+      }
+
+      .doc-card.dev .doc-pill {
+        color: var(--zig);
+        background: var(--zig-soft);
+        border: 1px solid var(--zig-border);
+      }
+
+      .doc-arrow {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        transition: transform 160ms ease, color 160ms ease, border-color 160ms ease;
+      }
+
+      .doc-card:hover .doc-arrow {
+        color: var(--text);
+        border-color: var(--border-strong);
+        transform: translate(2px, -2px);
+      }
+
+      .doc-card h3 {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 1.55rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+
+      .doc-card p {
+        margin: 0.45rem 0 0;
+        color: var(--text-secondary);
+        font-size: 0.94rem;
+      }
+
+      .doc-meta {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+      }
+
+      /* Guides strip */
+      .guides-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-top: 1.25rem;
+      }
+
+      .guide-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.95rem 1.15rem;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        transition: border-color 150ms ease, background-color 150ms ease;
+      }
+
+      .guide-link:hover,
+      .guide-link:focus-visible {
+        border-color: var(--border-strong);
+        background: var(--bg-subtle);
+        outline: none;
+      }
+
+      .guide-title {
+        display: block;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .guide-sub {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+
+      .guide-icon {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+      }
+
+      /* Design Principles */
+      .principles-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+      }
+
+      .principle {
+        padding: 1.35rem;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+      }
+
+      .principle-num {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--zig);
+        margin-bottom: 0.7rem;
+      }
+
+      .principle h3 {
+        margin: 0 0 0.45rem;
+        font-size: 0.98rem;
+        font-weight: 650;
+        letter-spacing: -0.015em;
+      }
+
+      .principle p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 0.87rem;
+        line-height: 1.58;
+      }
+
+      .principle code {
+        font-size: 0.84em;
+        color: var(--text);
+      }
+
+      /* Package Overview */
+      .pkg-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+      }
+
+      .pkg-group {
+        padding: 1.3rem 1.35rem;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+      }
+
+      .pkg-group h3 {
+        margin: 0 0 0.85rem;
+        font-size: 0.86rem;
+        font-weight: 650;
+        color: var(--text-secondary);
+        letter-spacing: -0.01em;
+      }
+
+      .pkg-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.42rem;
+      }
+
+      .pkg-tag {
+        padding: 0.24rem 0.55rem;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-subtle);
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        color: var(--text);
+      }
+
+      /* Footer */
+      .site-footer {
+        border-top: 1px solid var(--border);
+        padding: 2rem 0 2.75rem;
+      }
+
+      .footer-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+      }
+
+      .footer-links a:hover {
+        color: var(--text);
+      }
+
+      /* Responsive */
+      @media (max-width: 960px) {
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 2.5rem;
+        }
+
+        .principles-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .pkg-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 680px) {
+        .container {
+          width: min(100% - 28px, 1120px);
+        }
+
+        main {
+          padding: 3rem 0 4rem;
+        }
+
+        .brand-version,
+        .nav-hide-sm {
+          display: none;
+        }
+
+        .section {
+          margin-top: 4rem;
+        }
+
+        .section-head {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.4rem;
+        }
+
+        .docs-grid,
+        .guides-strip,
+        .principles-grid,
+        .pkg-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href=".">
+          <span class="brand-mark" aria-hidden="true">sg</span>
+          <span>stdgo</span>
+          <span class="brand-version">__LATEST_TAG__</span>
+        </a>
+        <nav class="nav-group" aria-label="Primary navigation">
+          <a class="nav-link" href="#docs">API Docs</a>
+          <a class="nav-link nav-hide-sm" href="#packages">Packages</a>
+          <a class="nav-link nav-hide-sm" href="https://github.com/jiacai2050/stdgo/blob/main/CHANGELOG.md">Changelog</a>
+          <a class="nav-link" href="https://github.com/jiacai2050/stdgo">GitHub ↗</a>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <div class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span>Built for <strong>Zig 0.17.x</strong> · Zero hidden state</span>
+          </div>
+          <h1 id="hero-title">
+            <span class="accent-go">Go</span> ergonomics.<br>
+            <span class="accent-zig">Zig</span> foundations.
+          </h1>
+          <p class="hero-desc">
+            A practical standard-library companion for Zig: native <code>std.Io</code> streams,
+            explicit allocators and I/O, and familiar high-utility packages with zero C dependencies by default.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="__LATEST_TAG__/">
+              <span>Read API Docs</span>
+              <span class="tag-pill">__LATEST_TAG__</span>
+            </a>
+            <a class="btn btn-secondary" href="main/">
+              <span>Explore main</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+
+          <div class="install-bar" aria-label="Install command">
+            <div class="install-cmd">
+              <span class="install-prompt">$</span>
+              <code id="install-text">zig fetch --save git+https://github.com/jiacai2050/stdgo.git#__LATEST_TAG__</code>
+            </div>
+            <button class="copy-btn" type="button" data-copy="#install-text">Copy</button>
+          </div>
+        </div>
+
+        <div class="code-panel" aria-label="Zig code examples">
+          <div class="code-header">
+            <div class="code-tabs" role="tablist" aria-label="Example snippets">
+              <button class="code-tab" role="tab" aria-selected="true" aria-controls="panel-io" id="tab-io" type="button">io.zig</button>
+              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-slog" id="tab-slog" type="button">slog.zig</button>
+              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-regexp" id="tab-regexp" type="button">regexp.zig</button>
+            </div>
+            <button class="code-copy" id="code-copy" type="button">Copy</button>
+          </div>
+
+          <pre class="code-body" id="panel-io" role="tabpanel" aria-labelledby="tab-io"><code><span class="tok-cm">// Stream stdin to stdout with zero-copy std.Io primitives</span>
+<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
+<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
+    <span class="tok-kw">var</span> stdin = stdgo.os.<span class="tok-fn">stdin</span>(init.io);
+    <span class="tok-kw">var</span> stdout = stdgo.os.<span class="tok-fn">stdout</span>(init.io);
+
+    <span class="tok-kw">const</span> out = stdout.<span class="tok-fn">writer</span>();
+    _ = <span class="tok-kw">try</span> stdgo.io.<span class="tok-fn">copy</span>(out, stdin.<span class="tok-fn">reader</span>());
+    <span class="tok-kw">try</span> out.<span class="tok-fn">flush</span>();
+}</code></pre>
+
+          <pre class="code-body" id="panel-slog" role="tabpanel" aria-labelledby="tab-slog" hidden><code><span class="tok-cm">// Structured logging with explicit Allocator and std.Io</span>
+<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
+<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
+    <span class="tok-kw">var</span> buf = stdgo.bytes.<span class="tok-ty">Buffer</span>.<span class="tok-fn">init</span>(init.arena.<span class="tok-fn">allocator</span>());
+    <span class="tok-kw">defer</span> buf.<span class="tok-fn">deinit</span>();
+
+    <span class="tok-kw">var</span> h = stdgo.log.slog.<span class="tok-ty">TextHandler</span>.<span class="tok-fn">init</span>(buf.<span class="tok-fn">writer</span>(), .Info);
+    <span class="tok-kw">var</span> logger = stdgo.log.slog.<span class="tok-ty">Logger</span>.<span class="tok-fn">init</span>(h.<span class="tok-fn">handler</span>(), init.io);
+    <span class="tok-kw">try</span> logger.<span class="tok-fn">info</span>(<span class="tok-st">"server ready"</span>, &amp;.{
+        stdgo.log.slog.<span class="tok-ty">Attr</span>.<span class="tok-fn">int</span>(<span class="tok-st">"port"</span>, <span class="tok-nu">8080</span>),
+    });
+}</code></pre>
+
+          <pre class="code-body" id="panel-regexp" role="tabpanel" aria-labelledby="tab-regexp" hidden><code><span class="tok-cm">// Linear-time regex extraction and RFC 3986 URL parsing</span>
+<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
+<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
+    <span class="tok-kw">const</span> gpa = init.arena.<span class="tok-fn">allocator</span>();
+    <span class="tok-kw">var</span> re = <span class="tok-kw">try</span> stdgo.regexp.<span class="tok-fn">compile</span>(gpa, <span class="tok-st">"https?://[^\\s]+"</span>);
+    <span class="tok-kw">defer</span> re.<span class="tok-fn">deinit</span>();
+
+    <span class="tok-kw">if</span> (re.<span class="tok-fn">findString</span>(<span class="tok-st">"Docs: https://jiacai2050.github.io/stdgo/"</span>)) |hit| {
+        <span class="tok-kw">const</span> u = <span class="tok-kw">try</span> stdgo.net.url.<span class="tok-fn">parse</span>(hit);
+        std.debug.<span class="tok-fn">print</span>(<span class="tok-st">"{s}://{s}{s}\n"</span>, .{ u.scheme, u.host, u.path });
+    }
+}</code></pre>
+
+          <div class="code-footer">
+            <span>Zig 0.17 · Explicit DI</span>
+            <span>MIT License</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="docs" aria-labelledby="docs-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">API Reference</p>
+            <h2 id="docs-heading">Choose a documentation build</h2>
+          </div>
+          <p>Generated directly with <code>zig build docs</code> from the source tree.</p>
+        </div>
+
+        <div class="docs-grid">
+          <a class="doc-card stable" href="__LATEST_TAG__/">
+            <div>
+              <div class="doc-card-top">
+                <span class="doc-pill">Stable Release</span>
+                <span class="doc-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 style="margin-top: 1.35rem;">__LATEST_TAG__</h3>
+              <p>Recommended reference for projects pinned to the latest tagged release.</p>
+            </div>
+            <div class="doc-meta">
+              <span>/__LATEST_TAG__/</span>
+              <span>·</span>
+              <span>Tagged snapshot</span>
+            </div>
+          </a>
+
+          <a class="doc-card dev" href="main/">
+            <div>
+              <div class="doc-card-top">
+                <span class="doc-pill">Development</span>
+                <span class="doc-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 style="margin-top: 1.35rem;">main</h3>
+              <p>Tracking the bleeding-edge branch with upcoming modules and API updates.</p>
+            </div>
+            <div class="doc-meta">
+              <span>/main/</span>
+              <span>·</span>
+              <span>Continuous build</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="guides-strip" aria-label="Design guides">
+          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/io-design.md">
+            <div>
+              <span class="guide-title">I/O Stream Architecture</span>
+              <span class="guide-sub">docs/io-design.md</span>
+            </div>
+            <span class="guide-icon" aria-hidden="true">↗</span>
+          </a>
+          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/timeouts.md">
+            <div>
+              <span class="guide-title">Timeouts &amp; Cancellation</span>
+              <span class="guide-sub">docs/timeouts.md</span>
+            </div>
+            <span class="guide-icon" aria-hidden="true">↗</span>
+          </a>
+          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/database.md">
+            <div>
+              <span class="guide-title">SQL &amp; Connection Pooling</span>
+              <span class="guide-sub">docs/database.md</span>
+            </div>
+            <span class="guide-icon" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="principles-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Architecture</p>
+            <h2 id="principles-heading">Built the Zig way</h2>
+          </div>
+          <p>Go developer experience without sacrificing Zig's explicit control.</p>
+        </div>
+
+        <div class="principles-grid">
+          <article class="principle">
+            <div class="principle-num">01</div>
+            <h3>Explicit Injection</h3>
+            <p>Every allocating or I/O API takes <code>std.mem.Allocator</code> and <code>std.Io</code> explicitly—no hidden globals or runtime shims.</p>
+          </article>
+          <article class="principle">
+            <div class="principle-num">02</div>
+            <h3>Native 0.17 Streams</h3>
+            <p><code>stdgo.io.Reader</code> and <code>Writer</code> alias <code>std.Io</code> directly for zero-copy streaming across HTTP, compression, and archives.</p>
+          </article>
+          <article class="principle">
+            <div class="principle-num">03</div>
+            <h3>Native Deadlines</h3>
+            <p>Cooperative cancellation via <code>std.Io.Future</code>, <code>CancelSource</code>, and explicit <code>Deadline</code> values instead of opaque contexts.</p>
+          </article>
+          <article class="principle">
+            <div class="principle-num">04</div>
+            <h3>Zero C by Default</h3>
+            <p>Pure Zig implementations across the core suite, with optional <code>-Dsqlite=true</code> when you want the SQLite driver.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="packages" aria-labelledby="packages-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Package Ecosystem</p>
+            <h2 id="packages-heading">Included modules</h2>
+          </div>
+          <p>30+ top-level packages verified with comprehensive unit tests.</p>
+        </div>
+
+        <div class="pkg-grid">
+          <div class="pkg-group">
+            <h3>I/O, Files &amp; OS</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">io</span>
+              <span class="pkg-tag">io.fs</span>
+              <span class="pkg-tag">bufio</span>
+              <span class="pkg-tag">os</span>
+              <span class="pkg-tag">path</span>
+              <span class="pkg-tag">flag</span>
+            </div>
+          </div>
+          <div class="pkg-group">
+            <h3>Networking &amp; Web</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">net</span>
+              <span class="pkg-tag">net.http</span>
+              <span class="pkg-tag">net.url</span>
+              <span class="pkg-tag">net.mail</span>
+              <span class="pkg-tag">net.textproto</span>
+              <span class="pkg-tag">mime</span>
+            </div>
+          </div>
+          <div class="pkg-group">
+            <h3>Encoding &amp; Formats</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">encoding.json</span>
+              <span class="pkg-tag">encoding.csv</span>
+              <span class="pkg-tag">encoding.xml</span>
+              <span class="pkg-tag">encoding.base64</span>
+              <span class="pkg-tag">encoding.hex</span>
+              <span class="pkg-tag">encoding.binary</span>
+            </div>
+          </div>
+          <div class="pkg-group">
+            <h3>Text &amp; Templates</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">bytes</span>
+              <span class="pkg-tag">strings</span>
+              <span class="pkg-tag">strconv</span>
+              <span class="pkg-tag">regexp</span>
+              <span class="pkg-tag">unicode</span>
+              <span class="pkg-tag">text.template</span>
+              <span class="pkg-tag">html.template</span>
+            </div>
+          </div>
+          <div class="pkg-group">
+            <h3>Concurrency, Time &amp; SQL</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">sync</span>
+              <span class="pkg-tag">time</span>
+              <span class="pkg-tag">database.sql</span>
+              <span class="pkg-tag">log.slog</span>
+              <span class="pkg-tag">expvar</span>
+              <span class="pkg-tag">testing</span>
+            </div>
+          </div>
+          <div class="pkg-group">
+            <h3>Archives, Crypto &amp; Binary</h3>
+            <div class="pkg-tags">
+              <span class="pkg-tag">archive</span>
+              <span class="pkg-tag">compress</span>
+              <span class="pkg-tag">crypto</span>
+              <span class="pkg-tag">hash</span>
+              <span class="pkg-tag">image</span>
+              <span class="pkg-tag">debug</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>stdgo · MIT Licensed · Open Source</span>
+        <div class="footer-links">
+          <a href="__LATEST_TAG__/">Docs (__LATEST_TAG__)</a>
+          <a href="main/">Docs (main)</a>
+          <a href="https://github.com/jiacai2050/stdgo/blob/main/roadmap.md">Roadmap</a>
+          <a href="https://github.com/jiacai2050/stdgo">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        // Theme switcher
+        var toggle = document.getElementById("theme-toggle");
+        if (toggle) {
+          toggle.addEventListener("click", function () {
+            var root = document.documentElement;
+            var current = root.getAttribute("data-theme");
+            var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+            var next = current ? (current === "dark" ? "light" : "dark") : (prefersDark ? "light" : "dark");
+            root.setAttribute("data-theme", next);
+            try {
+              localStorage.setItem("stdgo-theme", next);
+            } catch (e) {}
+          });
+        }
+
+        // Code snippet tabs
+        var tabs = Array.prototype.slice.call(document.querySelectorAll(".code-tab"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll(".code-body"));
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            var targetId = tab.getAttribute("aria-controls");
+            tabs.forEach(function (t) {
+              t.setAttribute("aria-selected", t === tab ? "true" : "false");
+            });
+            panels.forEach(function (p) {
+              p.hidden = p.id !== targetId;
+            });
+          });
+        });
+
+        // Clipboard helper
+        function copyText(text, btn) {
+          if (!navigator.clipboard) return;
+          navigator.clipboard.writeText(text).then(function () {
+            var orig = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(function () {
+              btn.textContent = orig;
+            }, 1400);
+          }).catch(function () {});
+        }
+
+        var copyButtons = document.querySelectorAll("[data-copy]");
+        copyButtons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var el = document.querySelector(btn.getAttribute("data-copy"));
+            if (el) copyText(el.textContent.trim(), btn);
+          });
+        });
+
+        var codeCopy = document.getElementById("code-copy");
+        if (codeCopy) {
+          codeCopy.addEventListener("click", function () {
+            var active = panels.find(function (p) { return !p.hidden; });
+            if (active) copyText(active.textContent.trim(), codeCopy);
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
