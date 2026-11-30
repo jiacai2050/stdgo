@@ -216,6 +216,9 @@ pub fn simpleFold(r: Rune) Rune {
         0x03BC => return 0x00B5,
         0x00C5, 0x00E5 => return if (r == 0x00C5) 0x00E5 else 0x212B, // Angstrom sign Å
         0x212B => return 0x00C5,
+        0x03A3 => return 0x03C2, // Greek capital letter sigma Σ -> final sigma ς
+        0x03C2 => return 0x03C3, // Greek small letter final sigma ς -> small sigma σ
+        0x03C3 => return 0x03A3, // Greek small letter sigma σ -> capital sigma Σ
         else => {},
     }
 

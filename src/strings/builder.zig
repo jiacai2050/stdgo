@@ -39,9 +39,10 @@ pub const Builder = struct {
     }
 
     /// Appends the UTF-8 encoding of Unicode code point `r` and returns the number of bytes written.
+    /// Invalid code points are encoded as `utf8.RuneError` (`U+FFFD`).
     pub fn writeRune(self: *Builder, r: Rune) Allocator.Error!usize {
-        var buf: [4]u8 = undefined;
-        const n = std.unicode.utf8Encode(r, &buf) catch return 0;
+        var buf: [utf8.UTFMax]u8 = undefined;
+        const n = utf8.encodeRune(&buf, r);
         _ = try self.buf.write(buf[0..n]);
         return n;
     }
@@ -125,4 +126,16 @@ test "strings.Builder bootstrap avoids heap allocation for <= 64 bytes" {
     try testing.expect(b.len() <= 64);
     try testing.expectEqualStrings("Hello from strings.Builder! @✨", b.string());
     try testing.expectEqual(@as(usize, 64), b.cap());
+}
+
+test "strings.Builder writeRune encodes invalid code point as U+FFFD" {
+    const testing = std.testing;
+    var b = Builder.init(testing.allocator);
+    defer b.deinit();
+
+    const n1 = try b.writeRune(0xD800); // surrogate
+    const n2 = try b.writeRune(0x110000); // > MaxRune
+    try testing.expectEqual(@as(usize, 3), n1);
+    try testing.expectEqual(@as(usize, 3), n2);
+    try testing.expectEqualStrings("\u{FFFD}\u{FFFD}", b.string());
 }

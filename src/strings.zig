@@ -26,17 +26,47 @@ pub const Builder = builder.Builder;
 pub const Reader = reader.Reader;
 const Rune = utf8.Rune;
 
-fn containsRune(cutset: []const u8, target: Rune) bool {
-    if (target < utf8.RuneSelf) {
-        return std.mem.indexOfScalar(u8, cutset, @intCast(target)) != null;
+/// Reports whether Unicode code point `r` is within `s`.
+pub fn containsRune(s: []const u8, r: Rune) bool {
+    return indexRune(s, r) != null;
+}
+
+/// Returns the byte index of the first instance of Unicode code point `r` in `s`,
+/// or `null` if `r` is not present.
+pub fn indexRune(s: []const u8, r: Rune) ?usize {
+    if (r < utf8.RuneSelf) {
+        return std.mem.indexOfScalar(u8, s, @intCast(r));
     }
     var i: usize = 0;
-    while (i < cutset.len) {
-        const d = utf8.decodeRune(cutset[i..]);
-        if (d.rune == target) return true;
+    while (i < s.len) {
+        const d = utf8.decodeRune(s[i..]);
+        if (d.rune == r) return i;
         i += d.size;
     }
-    return false;
+    return null;
+}
+
+const ByteSet = [4]u64;
+
+fn makeAsciiSet(chars: []const u8) ?ByteSet {
+    var set: ByteSet = .{ 0, 0, 0, 0 };
+    for (chars) |c| {
+        if (c >= utf8.RuneSelf) return null;
+        byteSetAdd(&set, c);
+    }
+    return set;
+}
+
+fn byteSetAdd(set: *ByteSet, c: u8) void {
+    set[c >> 6] |= @as(u64, 1) << @as(u6, @truncate(c));
+}
+
+fn byteSetContains(set: ByteSet, c: u8) bool {
+    return (set[c >> 6] & (@as(u64, 1) << @as(u6, @truncate(c)))) != 0;
+}
+
+fn byteSetIsEmpty(set: ByteSet) bool {
+    return std.mem.allEqual(u64, &set, 0);
 }
 
 /// Result returned by `cut` when the separator is found.
@@ -114,12 +144,17 @@ pub fn clone(allocator: Allocator, s: []const u8) Allocator.Error![]u8 {
     return allocator.dupe(u8, s);
 }
 
-/// Returns the number of UTF-8 runes (Unicode code points) in `s` in O(N) time.
+/// Returns the number of UTF-8 runes (Unicode code points) in `s`.
+/// Note: this is an O(N) scan (use `s.len` for O(1) byte length).
 /// Each invalid UTF-8 byte is counted as 1 rune (`utf8.RuneError`). Call
 /// `stdgo.unicode.utf8.valid(s)` first if strict UTF-8 validation is required.
-/// Use `s.len` for the O(1) byte length.
 pub fn length(s: []const u8) usize {
     return utf8.runeCount(s);
+}
+
+/// Returns an integer comparing two strings lexicographically (`.lt`, `.eq`, or `.gt`).
+pub fn compare(a: []const u8, b: []const u8) std.math.Order {
+    return std.mem.order(u8, a, b);
 }
 
 /// Reports whether `substr` is within `s`.
@@ -142,10 +177,27 @@ pub fn lastIndex(s: []const u8, substr: []const u8) ?usize {
     return std.mem.lastIndexOf(u8, s, substr);
 }
 
+/// Returns the byte index of the first instance of `c` in `s`, or `null` if not present.
+pub fn indexByte(s: []const u8, c: u8) ?usize {
+    return std.mem.indexOfScalar(u8, s, c);
+}
+
+/// Returns the byte index of the last instance of `c` in `s`, or `null` if not present.
+pub fn lastIndexByte(s: []const u8, c: u8) ?usize {
+    return std.mem.lastIndexOfScalar(u8, s, c);
+}
+
 /// Returns the byte index of the first instance of any Unicode code point from `chars` in `s`,
 /// or `null` if no code point from `chars` is present in `s`.
 pub fn indexAny(s: []const u8, chars: []const u8) ?usize {
     if (s.len == 0 or chars.len == 0) return null;
+    // Fast path: O(1) bitmap lookup when `chars` is ASCII-only.
+    if (makeAsciiSet(chars)) |set| {
+        for (s, 0..) |c, i| {
+            if (c < utf8.RuneSelf and byteSetContains(set, c)) return i;
+        }
+        return null;
+    }
     var i: usize = 0;
     while (i < s.len) {
         const d = utf8.decodeRune(s[i..]);
@@ -159,6 +211,15 @@ pub fn indexAny(s: []const u8, chars: []const u8) ?usize {
 /// or `null` if no code point from `chars` is present in `s`.
 pub fn lastIndexAny(s: []const u8, chars: []const u8) ?usize {
     if (s.len == 0 or chars.len == 0) return null;
+    // Fast path: O(1) bitmap lookup when `chars` is ASCII-only.
+    if (makeAsciiSet(chars)) |set| {
+        var i: usize = s.len;
+        while (i > 0) {
+            i -= 1;
+            if (s[i] < utf8.RuneSelf and byteSetContains(set, s[i])) return i;
+        }
+        return null;
+    }
     var end: usize = s.len;
     while (end > 0) {
         const d = utf8.decodeLastRune(s[0..end]);
@@ -239,6 +300,7 @@ pub fn equalFold(s: []const u8, t: []const u8) bool {
     while (si < s.len and ti < t.len) {
         const sb = s[si];
         const tb = t[ti];
+        // Fast path: compare ASCII bytes directly without UTF-8 decoding.
         if (sb < utf8.RuneSelf and tb < utf8.RuneSelf) {
             if (std.ascii.toLower(sb) != std.ascii.toLower(tb)) return false;
             si += 1;
@@ -250,9 +312,11 @@ pub fn equalFold(s: []const u8, t: []const u8) bool {
         si += sd.size;
         ti += td.size;
         if (sd.rune == td.rune) continue;
-        if (unicode_letter.toLower(sd.rune) == unicode_letter.toLower(td.rune)) continue;
-        if (unicode_letter.toUpper(sd.rune) == unicode_letter.toUpper(td.rune)) continue;
-        return false;
+        var r = unicode_letter.simpleFold(sd.rune);
+        while (r != sd.rune and r != td.rune) {
+            r = unicode_letter.simpleFold(r);
+        }
+        if (r != td.rune) return false;
     }
     return si == s.len and ti == t.len;
 }
@@ -306,6 +370,14 @@ pub fn trimSpace(s: []const u8) []const u8 {
 /// Returns a slice of `s` with all leading Unicode code points contained in `cutset` removed.
 pub fn trimLeft(s: []const u8, cutset: []const u8) []const u8 {
     if (s.len == 0 or cutset.len == 0) return s;
+    // Fast path: O(1) bitmap lookup when `cutset` is ASCII-only.
+    if (makeAsciiSet(cutset)) |set| {
+        var start: usize = 0;
+        while (start < s.len and s[start] < utf8.RuneSelf and byteSetContains(set, s[start])) {
+            start += 1;
+        }
+        return s[start..];
+    }
     var start: usize = 0;
     while (start < s.len) {
         const d = utf8.decodeRune(s[start..]);
@@ -318,6 +390,14 @@ pub fn trimLeft(s: []const u8, cutset: []const u8) []const u8 {
 /// Returns a slice of `s` with all trailing Unicode code points contained in `cutset` removed.
 pub fn trimRight(s: []const u8, cutset: []const u8) []const u8 {
     if (s.len == 0 or cutset.len == 0) return s;
+    // Fast path: O(1) bitmap lookup when `cutset` is ASCII-only.
+    if (makeAsciiSet(cutset)) |set| {
+        var end: usize = s.len;
+        while (end > 0 and s[end - 1] < utf8.RuneSelf and byteSetContains(set, s[end - 1])) {
+            end -= 1;
+        }
+        return s[0..end];
+    }
     var end: usize = s.len;
     while (end > 0) {
         const d = utf8.decodeLastRune(s[0..end]);
@@ -377,51 +457,28 @@ pub fn trimSuffix(s: []const u8, suffix: []const u8) []const u8 {
     return s;
 }
 
-/// Slices `s` into all substrings separated by `sep`. If `sep` is empty,
-/// splits after each UTF-8 sequence. Caller owns the returned slice and must free it with `freeSplit`.
-pub fn split(allocator: Allocator, s: []const u8, sep: []const u8) Allocator.Error![][]const u8 {
-    var list = std.ArrayList([]const u8).empty;
-    errdefer list.deinit(allocator);
-
-    if (sep.len == 0) {
-        var i: usize = 0;
-        while (i < s.len) {
-            const seq_len = std.unicode.utf8ByteSequenceLength(s[i]) catch 1;
-            const end = @min(i + seq_len, s.len);
-            try list.append(allocator, s[i..end]);
-            i = end;
-        }
-        return list.toOwnedSlice(allocator);
-    }
-
-    var it = std.mem.splitSequence(u8, s, sep);
-    while (it.next()) |part| {
-        try list.append(allocator, part);
-    }
-    return list.toOwnedSlice(allocator);
-}
-
-/// Slices `s` into substrings separated by `sep`, returning at most `n` substrings.
-/// If `n == 0`, returns an empty slice. The last substring holds any unsplit remainder.
-/// Caller owns the returned slice and must free it with `freeSplit`.
-pub fn splitN(
+fn splitGeneric(
     allocator: Allocator,
     s: []const u8,
     sep: []const u8,
-    n: usize,
+    max_parts: ?usize,
+    keep_sep: bool,
 ) Allocator.Error![][]const u8 {
     var list = std.ArrayList([]const u8).empty;
     errdefer list.deinit(allocator);
 
-    if (n == 0) return list.toOwnedSlice(allocator);
-    if (n == 1) {
-        try list.append(allocator, s);
-        return list.toOwnedSlice(allocator);
+    if (max_parts) |n| {
+        if (n == 0) return list.toOwnedSlice(allocator);
+        if (n == 1) {
+            try list.append(allocator, s);
+            return list.toOwnedSlice(allocator);
+        }
     }
 
     if (sep.len == 0) {
+        // Empty separator splits after each UTF-8 rune; `keep_sep` has no effect.
         var i: usize = 0;
-        while (i < s.len and list.items.len + 1 < n) {
+        while (i < s.len and (max_parts == null or list.items.len + 1 < max_parts.?)) {
             const d = utf8.decodeRune(s[i..]);
             try list.append(allocator, s[i .. i + d.size]);
             i += d.size;
@@ -433,9 +490,10 @@ pub fn splitN(
     }
 
     var cursor: usize = 0;
-    while (list.items.len + 1 < n) {
+    while (max_parts == null or list.items.len + 1 < max_parts.?) {
         if (std.mem.indexOfPos(u8, s, cursor, sep)) |idx| {
-            try list.append(allocator, s[cursor..idx]);
+            const end = if (keep_sep) idx + sep.len else idx;
+            try list.append(allocator, s[cursor..end]);
             cursor = idx + sep.len;
         } else {
             break;
@@ -445,7 +503,128 @@ pub fn splitN(
     return list.toOwnedSlice(allocator);
 }
 
-/// Frees the slice array returned by `split`, `splitN`, or `fields`.
+/// Slices `s` into all substrings separated by `sep`. If `sep` is empty,
+/// splits after each UTF-8 sequence. Caller owns the returned slice and must free it with `freeSplit`.
+pub fn split(allocator: Allocator, s: []const u8, sep: []const u8) Allocator.Error![][]const u8 {
+    return splitGeneric(allocator, s, sep, null, false);
+}
+
+/// Slices `s` into substrings separated by `sep`, returning at most `n` substrings.
+/// If `n == 0`, returns an empty slice. The last substring holds any unsplit remainder.
+/// Caller owns the returned slice and must free it with `freeSplit`.
+pub fn splitN(
+    allocator: Allocator,
+    s: []const u8,
+    sep: []const u8,
+    n: usize,
+) Allocator.Error![][]const u8 {
+    return splitGeneric(allocator, s, sep, n, false);
+}
+
+/// Slices `s` into all substrings after each instance of `sep`. If `sep` is empty,
+/// splits after each UTF-8 sequence. Caller owns the returned slice and must free it with `freeSplit`.
+pub fn splitAfter(allocator: Allocator, s: []const u8, sep: []const u8) Allocator.Error![][]const u8 {
+    return splitGeneric(allocator, s, sep, null, true);
+}
+
+/// Slices `s` into substrings after each instance of `sep`, returning at most `n` substrings.
+/// If `n == 0`, returns an empty slice. The last substring holds any unsplit remainder.
+/// Caller owns the returned slice and must free it with `freeSplit`.
+pub fn splitAfterN(
+    allocator: Allocator,
+    s: []const u8,
+    sep: []const u8,
+    n: usize,
+) Allocator.Error![][]const u8 {
+    return splitGeneric(allocator, s, sep, n, true);
+}
+
+/// Zero-allocation iterator over substrings separated by `sep`, returned by `splitSeq` / `splitAfterSeq`.
+pub const SplitIterator = struct {
+    rest: []const u8,
+    sep: []const u8,
+    keep_sep: bool = false,
+    done: bool = false,
+
+    /// Returns the next substring, or `null` when exhausted.
+    pub fn next(self: *SplitIterator) ?[]const u8 {
+        if (self.done) return null;
+        if (self.sep.len == 0) {
+            if (self.rest.len == 0) {
+                self.done = true;
+                return null;
+            }
+            const d = utf8.decodeRune(self.rest);
+            const part = self.rest[0..d.size];
+            self.rest = self.rest[d.size..];
+            if (self.rest.len == 0) self.done = true;
+            return part;
+        }
+        if (std.mem.indexOf(u8, self.rest, self.sep)) |idx| {
+            const end = if (self.keep_sep) idx + self.sep.len else idx;
+            const part = self.rest[0..end];
+            self.rest = self.rest[idx + self.sep.len ..];
+            return part;
+        }
+        self.done = true;
+        return self.rest;
+    }
+};
+
+/// Returns a zero-allocation iterator over all substrings of `s` separated by `sep`.
+pub fn splitSeq(s: []const u8, sep: []const u8) SplitIterator {
+    return .{ .rest = s, .sep = sep };
+}
+
+/// Returns a zero-allocation iterator over all substrings of `s` split after each instance of `sep`.
+pub fn splitAfterSeq(s: []const u8, sep: []const u8) SplitIterator {
+    return .{ .rest = s, .sep = sep, .keep_sep = true };
+}
+
+/// Zero-allocation iterator over fields separated by `pred`, returned by `fieldsSeq` / `fieldsFuncSeq`.
+pub const FieldsIterator = struct {
+    rest: []const u8,
+    pred: *const fn (Rune) bool,
+
+    /// Returns the next non-empty field, or `null` when exhausted.
+    pub fn next(self: *FieldsIterator) ?[]const u8 {
+        var i: usize = 0;
+        while (i < self.rest.len) {
+            const d = utf8.decodeRune(self.rest[i..]);
+            if (!self.pred(d.rune)) break;
+            i += d.size;
+        }
+        if (i >= self.rest.len) {
+            self.rest = self.rest[self.rest.len..];
+            return null;
+        }
+        const start = i;
+        while (i < self.rest.len) {
+            const d = utf8.decodeRune(self.rest[i..]);
+            if (self.pred(d.rune)) {
+                const field = self.rest[start..i];
+                self.rest = self.rest[i + d.size ..];
+                return field;
+            }
+            i += d.size;
+        }
+        const field = self.rest[start..];
+        self.rest = self.rest[self.rest.len..];
+        return field;
+    }
+};
+
+/// Returns a zero-allocation iterator over substrings of `s` split around Unicode white space.
+pub fn fieldsSeq(s: []const u8) FieldsIterator {
+    return .{ .rest = s, .pred = unicode_letter.isSpace };
+}
+
+/// Returns a zero-allocation iterator over substrings of `s` split around runes satisfying `f`.
+pub fn fieldsFuncSeq(s: []const u8, f: *const fn (Rune) bool) FieldsIterator {
+    return .{ .rest = s, .pred = f };
+}
+
+/// Frees the slice array returned by `split`, `splitN`, `splitAfter`, `splitAfterN`, `fields`, or `fieldsFunc`.
 pub fn freeSplit(allocator: Allocator, parts: [][]const u8) void {
     allocator.free(parts);
 }
@@ -455,11 +634,13 @@ pub fn join(allocator: Allocator, elems: []const []const u8, sep: []const u8) Al
     if (elems.len == 0) return try allocator.alloc(u8, 0);
     if (elems.len == 1) return try allocator.dupe(u8, elems[0]);
 
+    // Overflow cannot be allocated in this address space; report as OutOfMemory.
     var total_len: usize = 0;
     for (elems) |e| {
-        total_len += e.len;
+        total_len = std.math.add(usize, total_len, e.len) catch return error.OutOfMemory;
     }
-    total_len += sep.len * (elems.len - 1);
+    const sep_total = std.math.mul(usize, sep.len, elems.len - 1) catch return error.OutOfMemory;
+    total_len = std.math.add(usize, total_len, sep_total) catch return error.OutOfMemory;
 
     var res = try allocator.alloc(u8, total_len);
     var cursor: usize = 0;
@@ -484,24 +665,9 @@ pub fn fieldsFunc(
     var list = std.ArrayList([]const u8).empty;
     errdefer list.deinit(allocator);
 
-    var i: usize = 0;
-    var field_start: ?usize = null;
-    while (i < s.len) {
-        const d = utf8.decodeRune(s[i..]);
-        if (f(d.rune)) {
-            if (field_start) |start| {
-                try list.append(allocator, s[start..i]);
-                field_start = null;
-            }
-        } else {
-            if (field_start == null) {
-                field_start = i;
-            }
-        }
-        i += d.size;
-    }
-    if (field_start) |start| {
-        try list.append(allocator, s[start..s.len]);
+    var it = fieldsFuncSeq(s, f);
+    while (it.next()) |field| {
+        try list.append(allocator, field);
     }
     return list.toOwnedSlice(allocator);
 }
@@ -549,24 +715,39 @@ pub const Pair = struct {
 /// the first matching pair in `pairs` wins.
 pub const Replacer = struct {
     pairs: []const Pair,
+    first_bytes: ByteSet,
 
     /// Initializes a `Replacer` borrowing `pairs`.
     pub fn init(pairs: []const Pair) Replacer {
-        return .{ .pairs = pairs };
+        var first_bytes: ByteSet = .{ 0, 0, 0, 0 };
+        for (pairs) |pair| {
+            if (pair.old.len > 0) {
+                byteSetAdd(&first_bytes, pair.old[0]);
+            }
+        }
+        return .{ .pairs = pairs, .first_bytes = first_bytes };
     }
 
     /// Writes `s` to `w` with all replacements performed, returning total bytes written.
     pub fn writeString(self: Replacer, w: *std.Io.Writer, s: []const u8) std.Io.Writer.Error!usize {
+        // Fast path: no non-empty replacement pairs, write input directly.
+        if (byteSetIsEmpty(self.first_bytes)) {
+            try w.writeAll(s);
+            return s.len;
+        }
         var written: usize = 0;
         var cursor: usize = 0;
         var literal_start: usize = 0;
         while (cursor < s.len) {
             var matched: ?Pair = null;
-            for (self.pairs) |pair| {
-                if (pair.old.len == 0) continue;
-                if (std.mem.startsWith(u8, s[cursor..], pair.old)) {
-                    matched = pair;
-                    break;
+            // Fast path: skip pair scanning unless `s[cursor]` starts at least one `pair.old`.
+            if (byteSetContains(self.first_bytes, s[cursor])) {
+                for (self.pairs) |pair| {
+                    if (pair.old.len == 0) continue;
+                    if (std.mem.startsWith(u8, s[cursor..], pair.old)) {
+                        matched = pair;
+                        break;
+                    }
                 }
             }
             if (matched) |pair| {
@@ -597,6 +778,7 @@ pub const Replacer = struct {
     pub fn replace(self: Replacer, allocator: Allocator, s: []const u8) Allocator.Error![]u8 {
         var b = Builder.init(allocator);
         defer b.deinit();
+        // `Builder.writer()` only fails on allocation failure.
         _ = self.writeString(b.writer(), s) catch return error.OutOfMemory;
         return b.toOwnedSlice();
     }
@@ -633,7 +815,7 @@ pub fn replace(
                 if (remaining) |*r| r.* -= 1;
             }
         }
-        return allocator.dupe(u8, b.string());
+        return b.toOwnedSlice();
     }
 
     if (s.len == 0) {
@@ -649,7 +831,7 @@ pub fn replace(
         if (remaining) |*r| r.* -= 1;
     }
     _ = try b.writeString(s[cursor..]);
-    return allocator.dupe(u8, b.string());
+    return b.toOwnedSlice();
 }
 
 /// Returns a newly allocated copy of `s` with all non-overlapping instances of `old`
@@ -670,27 +852,29 @@ pub fn repeat(allocator: Allocator, s: []const u8, n: usize) Allocator.Error![]u
 }
 
 fn mapCase(allocator: Allocator, s: []const u8, comptime to_upper: bool) Allocator.Error![]u8 {
-    var has_non_ascii = false;
-    for (s) |c| {
+    // Fast single-pass path for pure ASCII; falls back to Builder at the first non-ASCII byte.
+    const ascii_buf = try allocator.alloc(u8, s.len);
+    var non_ascii_idx: ?usize = null;
+    for (s, 0..) |c, i| {
         if (c >= utf8.RuneSelf) {
-            has_non_ascii = true;
+            non_ascii_idx = i;
             break;
         }
+        ascii_buf[i] = if (to_upper) std.ascii.toUpper(c) else std.ascii.toLower(c);
     }
-    if (!has_non_ascii) {
-        const res = try allocator.alloc(u8, s.len);
-        for (s, 0..) |c, i| {
-            res[i] = if (to_upper) std.ascii.toUpper(c) else std.ascii.toLower(c);
-        }
-        return res;
-    }
+    const start_idx = non_ascii_idx orelse return ascii_buf;
 
     var b = Builder.init(allocator);
     defer b.deinit();
+    {
+        defer allocator.free(ascii_buf);
+        _ = try b.writeString(ascii_buf[0..start_idx]);
+    }
     var enc_buf: [utf8.UTFMax]u8 = undefined;
 
-    var i: usize = 0;
+    var i: usize = start_idx;
     while (i < s.len) {
+        // Fast path: convert ASCII bytes without UTF-8 decoding.
         if (s[i] < utf8.RuneSelf) {
             const c = if (to_upper) std.ascii.toUpper(s[i]) else std.ascii.toLower(s[i]);
             try b.writeByte(c);
@@ -710,7 +894,44 @@ fn mapCase(allocator: Allocator, s: []const u8, comptime to_upper: bool) Allocat
         }
         i += d.size;
     }
-    return try allocator.dupe(u8, b.string());
+    return b.toOwnedSlice();
+}
+
+/// Returns a copy of `s` with each run of invalid UTF-8 byte sequences replaced by `replacement`.
+pub fn toValidUTF8(allocator: Allocator, s: []const u8, replacement: []const u8) Allocator.Error![]u8 {
+    var b = Builder.init(allocator);
+    defer b.deinit();
+
+    var invalid = false;
+    var valid_start: usize = 0;
+    var i: usize = 0;
+    while (i < s.len) {
+        // Fast path: skip UTF-8 decoding for ASCII bytes and flush valid runs in bulk.
+        if (s[i] < utf8.RuneSelf) {
+            invalid = false;
+            i += 1;
+            continue;
+        }
+        const d = utf8.decodeRune(s[i..]);
+        if (d.rune == utf8.RuneError and d.size == 1) {
+            if (i > valid_start) {
+                _ = try b.writeString(s[valid_start..i]);
+            }
+            if (!invalid) {
+                invalid = true;
+                _ = try b.writeString(replacement);
+            }
+            i += 1;
+            valid_start = i;
+            continue;
+        }
+        invalid = false;
+        i += d.size;
+    }
+    if (s.len > valid_start) {
+        _ = try b.writeString(s[valid_start..]);
+    }
+    return b.toOwnedSlice();
 }
 
 /// Returns a newly allocated copy of `s` with all Unicode letters mapped to lower case.
@@ -915,6 +1136,116 @@ test "strings utility functions" {
     try testing.expectEqualStrings("🚀", ri2.slice);
 
     try testing.expect(rit.next() == null);
+}
+
+test "strings indexRune, containsRune, indexByte, lastIndexByte, lastIndexAny, compare" {
+    const testing = std.testing;
+
+    try testing.expect(containsRune("hello 世界", '世'));
+    try testing.expect(!containsRune("hello 世界", 'x'));
+    try testing.expectEqual(@as(?usize, 6), indexRune("hello 世界", '世'));
+    try testing.expectEqual(@as(?usize, 1), indexRune("hello", 'e'));
+    try testing.expect(indexRune("hello", 'z') == null);
+
+    try testing.expectEqual(@as(?usize, 1), indexByte("hello", 'e'));
+    try testing.expectEqual(@as(?usize, 3), lastIndexByte("hello", 'l'));
+    try testing.expect(indexByte("hello", 'z') == null);
+
+    try testing.expectEqual(std.math.Order.lt, compare("abc", "abd"));
+    try testing.expectEqual(std.math.Order.eq, compare("abc", "abc"));
+    try testing.expectEqual(std.math.Order.gt, compare("abd", "abc"));
+
+    try testing.expectEqual(@as(?usize, 12), lastIndexAny("hello世界!?", "!?"));
+    try testing.expect(lastIndexAny("hello世界", "xyz") == null);
+}
+
+test "strings splitAfter, splitAfterN, and zero-alloc iterators" {
+    const testing = std.testing;
+
+    const sa = try splitAfter(testing.allocator, "a,b,", ",");
+    defer freeSplit(testing.allocator, sa);
+    try testing.expectEqual(@as(usize, 3), sa.len);
+    try testing.expectEqualStrings("a,", sa[0]);
+    try testing.expectEqualStrings("b,", sa[1]);
+    try testing.expectEqualStrings("", sa[2]);
+
+    const san = try splitAfterN(testing.allocator, "a,b,c", ",", 2);
+    defer freeSplit(testing.allocator, san);
+    try testing.expectEqual(@as(usize, 2), san.len);
+    try testing.expectEqualStrings("a,", san[0]);
+    try testing.expectEqualStrings("b,c", san[1]);
+
+    // split & splitN consistency on truncated/invalid UTF-8 with empty sep
+    const bad_utf8 = [_]u8{ 0xE4, 0xB8, 'a' };
+    const sp_bad = try split(testing.allocator, &bad_utf8, "");
+    defer freeSplit(testing.allocator, sp_bad);
+    const spn_bad = try splitN(testing.allocator, &bad_utf8, "", 10);
+    defer freeSplit(testing.allocator, spn_bad);
+    try testing.expectEqual(sp_bad.len, spn_bad.len);
+    for (sp_bad, spn_bad) |a, b| {
+        try testing.expectEqualStrings(a, b);
+    }
+
+    var sit = splitSeq("a,b,", ",");
+    try testing.expectEqualStrings("a", sit.next().?);
+    try testing.expectEqualStrings("b", sit.next().?);
+    try testing.expectEqualStrings("", sit.next().?);
+    try testing.expect(sit.next() == null);
+
+    var sit_empty = splitSeq("a你", "");
+    try testing.expectEqualStrings("a", sit_empty.next().?);
+    try testing.expectEqualStrings("你", sit_empty.next().?);
+    try testing.expect(sit_empty.next() == null);
+
+    var sait = splitAfterSeq("a,b,", ",");
+    try testing.expectEqualStrings("a,", sait.next().?);
+    try testing.expectEqualStrings("b,", sait.next().?);
+    try testing.expectEqualStrings("", sait.next().?);
+    try testing.expect(sait.next() == null);
+
+    var fit = fieldsSeq("  foo\tbar\u{3000}baz  ");
+    try testing.expectEqualStrings("foo", fit.next().?);
+    try testing.expectEqualStrings("bar", fit.next().?);
+    try testing.expectEqualStrings("baz", fit.next().?);
+    try testing.expect(fit.next() == null);
+}
+
+test "strings equalFold Unicode orbits including Kelvin and Greek sigma" {
+    const testing = std.testing;
+
+    try testing.expect(equalFold("kelvin", "\u{212A}ELVIN"));
+    try testing.expect(equalFold("ς", "σ"));
+    try testing.expect(equalFold("Σ", "ς"));
+    try testing.expect(!equalFold("kelvin", "kelvinx"));
+}
+
+test "strings toValidUTF8, replace, mapCase, and Replacer fast paths" {
+    const testing = std.testing;
+
+    const valid_str = try toValidUTF8(testing.allocator, "a\xff\xfeb\x80c", "?");
+    defer testing.allocator.free(valid_str);
+    try testing.expectEqualStrings("a?b?c", valid_str);
+
+    const valid_mixed = try toValidUTF8(testing.allocator, "hello世界\xff\xfetail", "?");
+    defer testing.allocator.free(valid_mixed);
+    try testing.expectEqualStrings("hello世界?tail", valid_mixed);
+
+    const rep = try replace(testing.allocator, "a-b-c", "-", "+", 1);
+    defer testing.allocator.free(rep);
+    try testing.expectEqualStrings("a+b-c", rep);
+
+    const up = try toUpper(testing.allocator, "café");
+    defer testing.allocator.free(up);
+    try testing.expectEqualStrings("CAFÉ", up);
+
+    const low_ascii = try toLower(testing.allocator, "HELLO_WORLD");
+    defer testing.allocator.free(low_ascii);
+    try testing.expectEqualStrings("hello_world", low_ascii);
+
+    const noop_replacer = Replacer.init(&.{.{ .old = "", .new = "x" }});
+    const noop_out = try noop_replacer.replace(testing.allocator, "unchanged");
+    defer testing.allocator.free(noop_out);
+    try testing.expectEqualStrings("unchanged", noop_out);
 }
 
 test {
