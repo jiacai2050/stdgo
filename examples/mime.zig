@@ -57,6 +57,16 @@ pub fn main(init: std.process.Init) !void {
         try stdout.print("   {s}\n", .{ext});
     }
 
+    // 5. Quoted-Printable encoding/decoding (RFC 2045)
+    try stdout.writeAll("\n5. mime.quotedprintable (RFC 2045):\n");
+    const email_body = "Price: 100€ = $108 USD.\r\nNext line continues.";
+    const qp_encoded = try mime.quotedprintable.encodeAlloc(allocator, email_body);
+    defer allocator.free(qp_encoded);
+    const qp_decoded = try mime.quotedprintable.decodeAlloc(allocator, qp_encoded);
+    defer allocator.free(qp_decoded);
+    try stdout.print("   Encoded: '{s}'\n", .{qp_encoded});
+    try stdout.print("   Decoded matches original: {any}\n", .{std.mem.eql(u8, email_body, qp_decoded)});
+
     try stdout.writeAll("\nMIME demo completed successfully!\n");
     try stdout.flush();
 }

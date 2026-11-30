@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
 
     // Examples
     const examples = .{
-        .{ .name = "overview", .file = "examples/overview.zig" },
+        .{ .name = "quickstart", .file = "examples/quickstart.zig" },
         .{ .name = "http", .file = "examples/http_client.zig" },
         .{ .name = "slog", .file = "examples/slog.zig" },
         .{ .name = "errgroup", .file = "examples/errgroup.zig" },
@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "json", .file = "examples/json.zig" },
         .{ .name = "net", .file = "examples/net.zig" },
         .{ .name = "os", .file = "examples/os.zig" },
-        .{ .name = "hash-math", .file = "examples/hash_math.zig" },
+        .{ .name = "math", .file = "examples/math.zig" },
         .{ .name = "path", .file = "examples/path.zig" },
         .{ .name = "regexp", .file = "examples/regexp.zig" },
         .{ .name = "slices", .file = "examples/slices.zig" },
@@ -69,7 +69,9 @@ pub fn build(b: *std.Build) void {
         .{ .name = "semaphore", .file = "examples/semaphore.zig" },
         .{ .name = "tabwriter", .file = "examples/tabwriter.zig" },
         .{ .name = "textproto", .file = "examples/textproto.zig" },
+        .{ .name = "text-scanner", .file = "examples/text_scanner.zig" },
         .{ .name = "template", .file = "examples/template.zig" },
+        .{ .name = "html", .file = "examples/html.zig" },
         .{ .name = "html-template", .file = "examples/html_template.zig" },
         .{ .name = "time", .file = "examples/time.zig" },
         .{ .name = "time-formatting", .file = "examples/time_formatting.zig" },
@@ -78,20 +80,21 @@ pub fn build(b: *std.Build) void {
         .{ .name = "mail", .file = "examples/mail.zig" },
         .{ .name = "url", .file = "examples/url.zig" },
         .{ .name = "utf8", .file = "examples/utf8.zig" },
+        .{ .name = "unicode", .file = "examples/unicode.zig" },
+        .{ .name = "strconv", .file = "examples/strconv.zig" },
         .{ .name = "hash-checksums", .file = "examples/hash_checksums.zig" },
         .{ .name = "singleflight", .file = "examples/singleflight.zig" },
         .{ .name = "smtp-udp-dns", .file = "examples/smtp_udp_dns.zig" },
-        .{ .name = "non-crypto-suite", .file = "examples/non_crypto_suite.zig" },
-        .{ .name = "data-media-suite", .file = "examples/data_media_suite.zig" },
-        .{ .name = "debug-compress-suite", .file = "examples/debug_compress_suite.zig" },
-        .{ .name = "binary-formats-suite", .file = "examples/binary_formats_suite.zig" },
-        .{ .name = "dwarf-plan9-suite", .file = "examples/dwarf_plan9_suite.zig" },
-        .{ .name = "core-foundations-suite", .file = "examples/core_foundations_suite.zig" },
-        .{ .name = "extended-suite", .file = "examples/extended_suite.zig" },
+        .{ .name = "expvar", .file = "examples/expvar.zig" },
+        .{ .name = "index", .file = "examples/index.zig" },
+        .{ .name = "image", .file = "examples/image.zig" },
+        .{ .name = "debug", .file = "examples/debug.zig" },
+        .{ .name = "testing", .file = "examples/testing.zig" },
         .{ .name = "bench", .file = "examples/bench.zig" },
     };
 
     const run_all_step = b.step("run-examples", "Run all examples");
+    const default_run_step = b.step("run", "Run the quickstart demo");
 
     inline for (examples) |ex| {
         const exe = b.addExecutable(.{
@@ -112,8 +115,7 @@ pub fn build(b: *std.Build) void {
         run_step.dependOn(&run_cmd.step);
         run_all_step.dependOn(&run_cmd.step);
 
-        if (comptime std.mem.eql(u8, ex.name, "overview")) {
-            const default_run_step = b.step("run", "Run the overview demo");
+        if (comptime std.mem.eql(u8, ex.name, "quickstart")) {
             default_run_step.dependOn(&run_cmd.step);
         }
     }

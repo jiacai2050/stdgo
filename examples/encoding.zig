@@ -92,5 +92,36 @@ pub fn main(init: std.process.Init) !void {
     defer gpa.free(dump_output);
     std.debug.print("   Canonical Hex Dump:\n{s}\n", .{dump_output});
 
+    // -------------------------------------------------------------
+    // 5. encoding.xml: Streaming XML Decoding & Encoding
+    // -------------------------------------------------------------
+    std.debug.print("5. encoding.xml:\n", .{});
+    const sample_xml = "<library><book id=\"b1\"><title>Programming in Zig</title></book></library>";
+    var xml_reader = bytes.Reader.init(sample_xml);
+    var dec = encoding.xml.Decoder.init(gpa, xml_reader.reader());
+    defer dec.deinit();
+
+    while (try dec.token()) |tok| {
+        switch (tok) {
+            .start_element => |se| std.debug.print("   [Start] <{s}>\n", .{se.name.local}),
+            .char_data => |cd| {
+                const trimmed = std.mem.trim(u8, cd, " \t\r\n");
+                if (trimmed.len > 0) std.debug.print("   [Text]  {s}\n", .{trimmed});
+            },
+            else => {},
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 6. encoding.ascii85: PostScript / PDF Base85
+    // -------------------------------------------------------------
+    std.debug.print("\n6. encoding.ascii85:\n", .{});
+    const quote = "Attack at dawn";
+    const a85_enc = try encoding.ascii85.encodeAlloc(gpa, quote);
+    defer gpa.free(a85_enc);
+    const a85_zeros = try encoding.ascii85.encodeAlloc(gpa, "\x00\x00\x00\x00\x00\x00\x00\x00");
+    defer gpa.free(a85_zeros);
+    std.debug.print("   Encoded '{s}' -> '{s}', 8 zero bytes -> '{s}'\n\n", .{ quote, a85_enc, a85_zeros });
+
     std.debug.print("=== encoding demo completed successfully! ===\n", .{});
 }

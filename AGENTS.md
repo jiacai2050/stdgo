@@ -31,7 +31,7 @@ This document outlines the project scope, architectural conventions, and develop
    - Fall back to Zig `std` APIs when there is a meaningful performance or protocol-correctness advantage (e.g., using `std.ascii.eqlIgnoreCase` / `std.ascii.startsWithIgnoreCase` for ASCII-only HTTP headers and schemes instead of Unicode `strings.equalFold`).
 6. **Project Structure**:
    - `src/`: Pure library modules only.
-   - `examples/`: Runnable example programs (e.g., `examples/overview.zig`).
+   - `examples/`: Runnable example programs (e.g., `examples/quickstart.zig`).
 
 ---
 

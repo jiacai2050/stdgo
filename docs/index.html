@@ -957,54 +957,61 @@
         <div class="code-panel" aria-label="Zig code examples">
           <div class="code-header">
             <div class="code-tabs" role="tablist" aria-label="Example snippets">
-              <button class="code-tab" role="tab" aria-selected="true" aria-controls="panel-io" id="tab-io" type="button">io.zig</button>
+              <button class="code-tab" role="tab" aria-selected="true" aria-controls="panel-parse" id="tab-parse" type="button">parse.zig</button>
               <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-slog" id="tab-slog" type="button">slog.zig</button>
-              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-regexp" id="tab-regexp" type="button">regexp.zig</button>
+              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-errgroup" id="tab-errgroup" type="button">errgroup.zig</button>
             </div>
             <button class="code-copy" id="code-copy" type="button">Copy</button>
           </div>
 
-          <pre class="code-body" id="panel-io" role="tabpanel" aria-labelledby="tab-io"><code><span class="tok-cm">// Stream stdin to stdout with zero-copy std.Io primitives</span>
+          <pre class="code-body" id="panel-parse" role="tabpanel" aria-labelledby="tab-parse"><code><span class="tok-cm">// Go-style duration, regex &amp; URL parsing</span>
 <span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
 <span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
 
 <span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
-    <span class="tok-kw">var</span> stdin = stdgo.os.<span class="tok-fn">stdin</span>(init.io);
-    <span class="tok-kw">var</span> stdout = stdgo.os.<span class="tok-fn">stdout</span>(init.io);
-
-    <span class="tok-kw">const</span> out = stdout.<span class="tok-fn">writer</span>();
-    _ = <span class="tok-kw">try</span> stdgo.io.<span class="tok-fn">copy</span>(out, stdin.<span class="tok-fn">reader</span>());
-    <span class="tok-kw">try</span> out.<span class="tok-fn">flush</span>();
-}</code></pre>
-
-          <pre class="code-body" id="panel-slog" role="tabpanel" aria-labelledby="tab-slog" hidden><code><span class="tok-cm">// Structured logging with explicit Allocator and std.Io</span>
-<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
-<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
-
-<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
-    <span class="tok-kw">var</span> buf = stdgo.bytes.<span class="tok-ty">Buffer</span>.<span class="tok-fn">init</span>(init.arena.<span class="tok-fn">allocator</span>());
-    <span class="tok-kw">defer</span> buf.<span class="tok-fn">deinit</span>();
-
-    <span class="tok-kw">var</span> h = stdgo.log.slog.<span class="tok-ty">TextHandler</span>.<span class="tok-fn">init</span>(buf.<span class="tok-fn">writer</span>(), .Info);
-    <span class="tok-kw">var</span> logger = stdgo.log.slog.<span class="tok-ty">Logger</span>.<span class="tok-fn">init</span>(h.<span class="tok-fn">handler</span>(), init.io);
-    <span class="tok-kw">try</span> logger.<span class="tok-fn">info</span>(<span class="tok-st">"server ready"</span>, &amp;.{
-        stdgo.log.slog.<span class="tok-ty">Attr</span>.<span class="tok-fn">int</span>(<span class="tok-st">"port"</span>, <span class="tok-nu">8080</span>),
-    });
-}</code></pre>
-
-          <pre class="code-body" id="panel-regexp" role="tabpanel" aria-labelledby="tab-regexp" hidden><code><span class="tok-cm">// Linear-time regex extraction and RFC 3986 URL parsing</span>
-<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
-<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
-
-<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
-    <span class="tok-kw">const</span> gpa = init.arena.<span class="tok-fn">allocator</span>();
-    <span class="tok-kw">var</span> re = <span class="tok-kw">try</span> stdgo.regexp.<span class="tok-fn">compile</span>(gpa, <span class="tok-st">"https?://[^\\s]+"</span>);
+    <span class="tok-kw">const</span> gpa = init.gpa;
+    <span class="tok-kw">const</span> timeout = <span class="tok-kw">try</span> stdgo.time.<span class="tok-fn">parseDuration</span>(<span class="tok-st">"1h30m"</span>);
+    <span class="tok-kw">var</span> re = <span class="tok-kw">try</span> stdgo.regexp.<span class="tok-fn">compile</span>(gpa, <span class="tok-st">"https?://[^ ]+"</span>);
     <span class="tok-kw">defer</span> re.<span class="tok-fn">deinit</span>();
 
-    <span class="tok-kw">if</span> (re.<span class="tok-fn">findString</span>(<span class="tok-st">"Docs: https://jiacai2050.github.io/stdgo/"</span>)) |hit| {
-        <span class="tok-kw">const</span> u = <span class="tok-kw">try</span> stdgo.net.url.<span class="tok-fn">parse</span>(hit);
-        std.debug.<span class="tok-fn">print</span>(<span class="tok-st">"{s}://{s}{s}\n"</span>, .{ u.scheme, u.host, u.path });
-    }
+    <span class="tok-kw">const</span> text = <span class="tok-st">"Repo: https://github.com/jiacai2050/stdgo"</span>;
+    <span class="tok-kw">const</span> matched = re.<span class="tok-fn">findString</span>(text) <span class="tok-kw">orelse return error</span>.NotFound;
+    <span class="tok-kw">const</span> u = <span class="tok-kw">try</span> stdgo.net.url.<span class="tok-fn">parse</span>(matched);
+    std.debug.<span class="tok-fn">print</span>(<span class="tok-st">"{s}{s} ({d}s)\n"</span>, .{ u.host, u.path, timeout.<span class="tok-fn">seconds</span>() });
+}</code></pre>
+
+          <pre class="code-body" id="panel-slog" role="tabpanel" aria-labelledby="tab-slog" hidden><code><span class="tok-cm">// Structured logging (log.slog) to any std.Io.Writer</span>
+<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
+<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
+    <span class="tok-kw">var</span> log_buf = stdgo.bytes.<span class="tok-ty">Buffer</span>.<span class="tok-fn">init</span>(init.gpa);
+    <span class="tok-kw">defer</span> log_buf.<span class="tok-fn">deinit</span>();
+
+    <span class="tok-kw">var</span> handler = stdgo.log.slog.<span class="tok-ty">TextHandler</span>.<span class="tok-fn">init</span>(log_buf.<span class="tok-fn">writer</span>(), .info);
+    <span class="tok-kw">var</span> logger = stdgo.log.slog.<span class="tok-ty">Logger</span>.<span class="tok-fn">init</span>(handler.<span class="tok-fn">handler</span>(), init.io);
+    <span class="tok-kw">try</span> logger.<span class="tok-fn">info</span>(<span class="tok-st">"parsed repo"</span>, &amp;.{
+        .<span class="tok-fn">string</span>(<span class="tok-st">"host"</span>, <span class="tok-st">"github.com"</span>),
+        .<span class="tok-fn">string</span>(<span class="tok-st">"path"</span>, <span class="tok-st">"/jiacai2050/stdgo"</span>),
+        .<span class="tok-fn">int</span>(<span class="tok-st">"timeout_s"</span>, <span class="tok-nu">5400</span>),
+    });
+    std.debug.<span class="tok-fn">print</span>(<span class="tok-st">"{s}"</span>, .{log_buf.<span class="tok-fn">string</span>()});
+}</code></pre>
+
+          <pre class="code-body" id="panel-errgroup" role="tabpanel" aria-labelledby="tab-errgroup" hidden><code><span class="tok-cm">// Bounded structured concurrency (sync.ErrGroup)</span>
+<span class="tok-kw">const</span> std = <span class="tok-kw">@import</span>(<span class="tok-st">"std"</span>);
+<span class="tok-kw">const</span> stdgo = <span class="tok-kw">@import</span>(<span class="tok-st">"stdgo"</span>);
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">main</span>(init: std.process.<span class="tok-ty">Init</span>) !<span class="tok-ty">void</span> {
+    <span class="tok-kw">const</span> Worker = <span class="tok-kw">struct</span> {
+        <span class="tok-kw">fn</span> <span class="tok-fn">run</span>(task_io: std.<span class="tok-ty">Io</span>, id: <span class="tok-ty">usize</span>) !<span class="tok-ty">void</span> {
+            <span class="tok-kw">try</span> task_io.<span class="tok-fn">checkCancel</span>();
+            std.debug.<span class="tok-fn">print</span>(<span class="tok-st">"worker {d} done\n"</span>, .{id});
+        }
+    };
+    <span class="tok-kw">const</span> Args = std.meta.<span class="tok-ty">ArgsTuple</span>(<span class="tok-kw">@TypeOf</span>(Worker.run));
+    <span class="tok-kw">const</span> tasks = [_]Args{ .{ init.io, <span class="tok-nu">1</span> }, .{ init.io, <span class="tok-nu">2</span> }, .{ init.io, <span class="tok-nu">3</span> } };
+    <span class="tok-kw">try</span> stdgo.sync.<span class="tok-ty">ErrGroup</span>.<span class="tok-fn">run</span>(init.gpa, init.io, Worker.run, &amp;tasks, <span class="tok-nu">2</span>);
 }</code></pre>
 
           <div class="code-footer">

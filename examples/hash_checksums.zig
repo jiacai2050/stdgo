@@ -51,5 +51,22 @@ pub fn main(_: std.process.Init) !void {
         out_bytes[3],
     });
 
+    // 5. CRC-64 (ISO-3309 & ECMA-182)
+    std.debug.print("\n5. CRC-64 (ISO & ECMA):\n", .{});
+    const iso_val = stdgo.hash.crc64.checksum(data, &stdgo.hash.crc64.iso_table);
+    const ecma_val = stdgo.hash.crc64.checksum(data, &stdgo.hash.crc64.ecma_table);
+    std.debug.print("   -> CRC-64/ISO:  0x{x:0>16}\n", .{iso_val});
+    std.debug.print("   -> CRC-64/ECMA: 0x{x:0>16}\n", .{ecma_val});
+
+    // 6. hash.Hash generic VTable interface
+    std.debug.print("\n6. hash.Hash generic VTable interface:\n", .{});
+    var sha_digest = stdgo.crypto.sha256.Digest.init();
+    const h = sha_digest.hash();
+    _ = try h.write("Chunk 1: Hello from stdgo. ");
+    _ = try h.write("Chunk 2: Streaming through Hash VTable.");
+    var sha_out: [32]u8 = undefined;
+    _ = h.sum(&sha_out);
+    std.debug.print("   -> SHA-256 Digest: {s}\n", .{std.fmt.bytesToHex(sha_out, .lower)});
+
     std.debug.print("\n=== Demo Complete ===\n", .{});
 }

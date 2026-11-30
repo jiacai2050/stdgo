@@ -66,5 +66,35 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("   Consumer read: \"{s}\" ({d} bytes)\n", .{ consumer_buf[0..read_bytes], read_bytes });
     std.debug.print("   Mirror buffer captured: \"{s}\"\n", .{mirror_buf.string()});
 
+    // -------------------------------------------------------------
+    // 4. io.CancelSource: Broadcast cancellation signal
+    // -------------------------------------------------------------
+    std.debug.print("\n4. io.CancelSource (Cancellation Signal):\n", .{});
+    var source = io.CancelSource.init();
+    const token = source.token();
+    source.cancel(init.io);
+    std.debug.print("   Signal canceled: {any}\n", .{token.isCanceled()});
+
+    // -------------------------------------------------------------
+    // 5. io.fs: In-Memory Virtual Filesystem (MapFS) & WalkDir
+    // -------------------------------------------------------------
+    std.debug.print("\n5. io.fs (MapFS & walkDir):\n", .{});
+    var vfs = io.fs.MapFS.init(gpa);
+    defer vfs.deinit();
+
+    try vfs.addFile("etc/config.json", "{\"env\": \"production\"}");
+    try vfs.addFile("var/log/app.log", "2026-11-15 INFO system online");
+    try vfs.addFile("README.txt", "Virtual FS Demonstration");
+
+    const st = try vfs.stat("etc/config.json");
+    std.debug.print("   Stat 'etc/config.json': size={d} bytes, is_dir={any}\n", .{ st.size, st.is_dir });
+
+    const Walker = struct {
+        fn visit(path: []const u8, d: io.fs.DirEntry) anyerror!void {
+            std.debug.print("     -> {s: <20} (is_dir: {any})\n", .{ path, d.is_dir });
+        }
+    };
+    try io.fs.walkDir(vfs, gpa, ".", Walker.visit);
+
     std.debug.print("\n=== io streaming demo completed successfully! ===\n", .{});
 }

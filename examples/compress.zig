@@ -96,5 +96,43 @@ pub fn main(init: std.process.Init) !void {
         std.mem.eql(u8, original_text, flate_out.string()),
     });
 
+    // -------------------------------------------------------------
+    // 4. compress.lzw (LSB GIF mode)
+    // -------------------------------------------------------------
+    std.debug.print("\n4. compress.lzw (Variable-Bit Compression):\n", .{});
+    const lzw_sample = "TOBEORNOTTOBEORTOBEORNOT#WIKI_COMPRESS";
+
+    var lzw_buf = bytes.Buffer.init(gpa);
+    defer lzw_buf.deinit();
+
+    var lzw_writer = try stdgo.compress.lzw.newWriter(lzw_buf.writer(), .lsb, 8);
+    _ = try lzw_writer.write(lzw_sample);
+    try lzw_writer.close();
+
+    var lzw_src = bytes.Reader.init(lzw_buf.bytes());
+    var lzw_reader = try stdgo.compress.lzw.newReader(lzw_src.reader(), .lsb, 8);
+    var lzw_decomp: [128]u8 = undefined;
+    const dn = try lzw_reader.read(&lzw_decomp);
+    std.debug.print("   Decompressed: '{s}' (matches: {})\n", .{
+        lzw_decomp[0..dn],
+        std.mem.eql(u8, lzw_sample, lzw_decomp[0..dn]),
+    });
+
+    // -------------------------------------------------------------
+    // 5. compress.bzip2 (Streaming Decompressor)
+    // -------------------------------------------------------------
+    std.debug.print("\n5. compress.bzip2 (Streaming Decompressor):\n", .{});
+    const bz2_payload_hex = "425a6839314159265359b98ead8e0000051f8060051000004000801ea6dc10200022a7e8a687e8a60d34281a686464c4098a8774d689eb3e84dc1bdd964a83fd2196292f36fb22ad8413c177245385090b98ead8e0";
+    var raw_bz2: [128]u8 = undefined;
+    const bz2_compressed = try std.fmt.hexToBytes(raw_bz2[0 .. bz2_payload_hex.len / 2], bz2_payload_hex);
+
+    var bz2_src = bytes.Reader.init(bz2_compressed);
+    var bz2_reader = stdgo.compress.bzip2.Reader.init(gpa, bz2_src.reader());
+    defer bz2_reader.deinit();
+
+    const bz2_decompressed = try bz2_reader.readAllAlloc(1024 * 1024);
+    defer gpa.free(bz2_decompressed);
+    std.debug.print("   Decompressed: \"{s}\"\n", .{bz2_decompressed});
+
     std.debug.print("\ncompress demo completed successfully!\n", .{});
 }
