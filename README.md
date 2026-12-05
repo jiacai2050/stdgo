@@ -1,35 +1,27 @@
 # stdgo
 
+**Go's stdlib, written in Zig.**
+
 [![CI](https://github.com/jiacai2050/stdgo/actions/workflows/ci.yml/badge.svg)](https://github.com/jiacai2050/stdgo/actions/workflows/ci.yml)
 [![Docs](https://github.com/jiacai2050/stdgo/actions/workflows/docs.yml/badge.svg)](https://jiacai2050.github.io/stdgo/)
-[![Zig Version](https://img.shields.io/badge/zig-0.17.x-blue.svg)](https://ziglang.org/download/0.17.0/release-notes.html)
+[![Zig](https://img.shields.io/badge/zig-0.17.x-blue.svg)](https://ziglang.org/download/0.17.0/release-notes.html)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Zig is still pre-1.0, yet the language itself is already quite stable — most of the churn is in `std`.
+Zig itself is already productive, while its standard library is still evolving. `stdgo` brings familiar Go standard library APIs to Zig with explicit dependency injection, zero hidden global state, and zero C dependencies by default (optional `-Dsqlite=true` for SQLite).
 
-So I built `stdgo` to bring **Go's standard library ergonomics** to Zig: familiar APIs with explicit dependency injection, zero hidden global state, and zero C dependencies by default (optional `-Dsqlite=true` for SQLite).
-
-- 📖 **API Docs**: [https://jiacai2050.github.io/stdgo/](https://jiacai2050.github.io/stdgo/)
-- 🗄️ **Database Guide**: [docs/database.md](docs/database.md)
-- ⏱️ **Timeouts & Cancellation**: [docs/timeouts.md](docs/timeouts.md)
-- 📋 **Changelog**: [CHANGELOG.md](CHANGELOG.md)
-- 🗺️ **Roadmap & Status**: [roadmap.md](roadmap.md)
-
----
+[API Docs](https://jiacai2050.github.io/stdgo/) · [I/O Design](docs/io-design.md) · [Timeouts & Cancellation](docs/timeouts.md) · [Database Guide](docs/database.md) · [Changelog](CHANGELOG.md) · [Roadmap](roadmap.md)
 
 ## Why stdgo?
 
-- **Go Ergonomics, Zig Discipline**: Familiar APIs (`strings`, `regexp`, `log.slog`, `net.http`, `database.sql`, `html.template`) with explicit `Allocator` and `std.Io` — no hidden globals, no GC, no C shims.
-- **Native `std.Io` Interop**: `stdgo.io.Reader` / `Writer` alias Zig's `std.Io.Reader` / `Writer` directly — no custom stream wrapper, zero-copy across HTTP, compression, archives, and encoding.
-- **Zig-Native Concurrency**: Uses `std.Io.Future` / `Group`, `CancelSource`, and `Deadline` instead of `context.Context` (see [docs/timeouts.md](docs/timeouts.md)).
-- **Batteries Included**: 30+ packages, 49 runnable examples, and tests ported from Go's test suites (leak-checked, TSan-ready).
-- **Focused Scope**: `net.http` is client-only (pooling, TLS, gzip, redirects, cookies, HTTP/SOCKS5 proxies). For an HTTP server, see [lighting](https://github.com/jiacai2050/lighting/).
-
----
+- **Explicit by design**: Familiar packages (`strings`, `regexp`, `log.slog`, `net.http`, `database.sql`, `html.template`) taking explicit `Allocator` and `std.Io`, with no hidden globals, no GC, and no C shims.
+- **Native `std.Io` streams**: `stdgo.io.Reader` and `Writer` alias Zig's `std.Io.Reader` and `Writer` directly for zero-copy streaming across HTTP, compression, archives, and encoding.
+- **Structured concurrency**: Built on `std.Io.Future` / `Group`, `CancelSource`, and explicit `Deadline` values instead of `context.Context` (see [docs/timeouts.md](docs/timeouts.md)).
+- **Well tested**: 30+ packages, 50+ runnable examples, and unit tests ported from Go's test suites (leak-checked and TSan-ready).
+- **Focused scope**: `net.http` is client-only (connection pooling, TLS, gzip, redirects, cookies, HTTP/SOCKS5 proxies). For an HTTP server, see [lighting](https://jiacai2050.github.io/lighting/).
 
 ## Quick Start
 
-### 1. Add Dependency
+### 1. Add dependency
 
 ```bash
 # Specific release (recommended)
@@ -51,7 +43,7 @@ const stdgo = b.dependency("stdgo", .{
 exe.root_module.addImport("stdgo", stdgo.module("stdgo"));
 ```
 
-### 2. Code Example
+### 2. Example
 
 ```zig
 const std = @import("std");
@@ -96,13 +88,11 @@ pub fn main(init: std.process.Init) !void {
 }
 ```
 
----
+## Examples
 
-## Modular Examples
+Every module has a runnable example under `examples/`. Selected highlights:
 
-Every module in `stdgo` has a dedicated runnable example under `examples/`. Highlights:
-
-| Example Step | Source File | Description |
+| Command | Source | Description |
 | :--- | :--- | :--- |
 | `zig build run` | [`examples/quickstart.zig`](examples/quickstart.zig) | Quickstart demo from README |
 | `zig build run-http` | [`examples/http_client.zig`](examples/http_client.zig) | HTTP client with SOCKS5/HTTP proxy, chunked upload, and gzip |
@@ -113,9 +103,9 @@ Every module in `stdgo` has a dedicated runnable example under `examples/`. High
 | `zig build run-html-template` | [`examples/html_template.zig`](examples/html_template.zig) | Context-aware XSS auto-escaping for HTML/JS/CSS/URL templates |
 
 <details>
-<summary>Show all modular examples</summary>
+<summary>All modular examples</summary>
 
-| Example Step | Source File | Description |
+| Command | Source | Description |
 | :--- | :--- | :--- |
 | `zig build run` | [`examples/quickstart.zig`](examples/quickstart.zig) | Quickstart demo from README (`run-quickstart`) |
 | `zig build run-http` | [`examples/http_client.zig`](examples/http_client.zig) | HTTP client with SOCKS5/HTTP proxy, chunked upload, and gzip |
@@ -171,41 +161,26 @@ Every module in `stdgo` has a dedicated runnable example under `examples/`. High
 
 </details>
 
-To execute **all examples at once**:
-
-```bash
-zig build run-examples
-```
-
----
-
 ## Building & Testing
-
-This project targets **Zig 0.17.x** with strict memory leak detection and assertions enabled:
 
 ```bash
 # Run all unit and integration tests (zero C dependencies)
 zig build test --summary all
 
-# Run tests with SQLite driver and ThreadSanitizer enabled
+# Run tests with SQLite driver and ThreadSanitizer
 zig build test -Dsqlite=true -Dtsan=true --summary all
 
-# Run all modular examples
+# Run all examples
 zig build run-examples
 zig build run-sql -Dsqlite=true
 
-# Run the quickstart demo
-zig build run
-
-# Generate interactive web API documentation (emitted to zig-out/docs)
+# Generate API documentation to zig-out/docs
 zig build docs
 
-# Full local CI check (fmt-check + build + test with SQLite/TSan + all examples)
+# Full local CI (fmt-check + build + test with SQLite/TSan + all examples)
 make ci
 ```
 
----
-
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE)

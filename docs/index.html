@@ -1,96 +1,126 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="API documentation for stdgo — Go standard library ergonomics built on native Zig 0.17 foundations.">
-    <meta name="color-scheme" content="light dark">
-    <title>stdgo — Go ergonomics, Zig foundations</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="API documentation for stdgo: Go's stdlib, written in Zig on native std.Io."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>stdgo | Go's stdlib, written in Zig</title>
+    <link rel="icon" href="https://liujiacai.net/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <script>
-      (function () {
+      (() => {
         try {
-          var saved = localStorage.getItem("stdgo-theme");
+          const saved = localStorage.getItem("stdgo-theme");
           if (saved === "light" || saved === "dark") {
             document.documentElement.setAttribute("data-theme", saved);
           }
-        } catch (e) {}
+        } catch (_) {}
       })();
     </script>
     <style>
       :root {
-        --bg: #fafaf9;
-        --bg-elevated: #ffffff;
-        --bg-subtle: #f4f4f2;
-        --bg-code: #14161a;
-        --bg-code-bar: #1b1e24;
-        --text: #18181b;
-        --text-secondary: #52525b;
-        --text-muted: #71717a;
-        --border: #e4e4e7;
-        --border-strong: #d4d4d8;
-        --zig: #d97706;
-        --zig-soft: rgba(217, 119, 6, 0.1);
-        --zig-border: rgba(217, 119, 6, 0.28);
-        --go: #0284c7;
-        --go-soft: rgba(2, 132, 199, 0.1);
-        --go-border: rgba(2, 132, 199, 0.28);
-        --accent-fg: #ffffff;
-        --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
-        --shadow-md: 0 10px 30px -12px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.04);
-        --shadow-code: 0 20px 48px -20px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(24, 24, 27, 0.08);
-        --radius-sm: 8px;
-        --radius-md: 12px;
-        --radius-lg: 16px;
-        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        --font-mono: "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace;
+        color-scheme: light;
+
+        --bg-page: #f4f5f3;
+        --bg-surface: #ffffff;
+        --bg-surface-subtle: #eaece8;
+        --bg-nav-scrolled: rgba(244, 245, 243, 0.88);
+        --bg-code: #121518;
+        --bg-code-bar: #191d22;
+
+        --text-primary: #111315;
+        --text-secondary: #464d54;
+        --text-muted: #586069;
+        --text-on-accent: #ffffff;
+
+        --accent: #d9480f;
+        --accent-hover: #b83a09;
+        --go-accent: #0284c7;
+
+        --border: #d8dcd6;
+        --border-strong: #111315;
+        --grid-line: rgba(17, 19, 21, 0.055);
+
+        --code-text: #e6ebf0;
+        --code-muted: #8b949e;
+        --tok-cm: #7d8590;
+        --tok-kw: #d2a8ff;
+        --tok-ty: #79c0ff;
+        --tok-fn: #ffd580;
+        --tok-st: #a5d6a7;
+        --tok-nu: #ffa657;
+
+        --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+        --text-heading: clamp(1.5rem, 2.2vw, 1.875rem);
+        --text-body: 1rem;
+        --text-sm: 0.875rem;
+
+        --container-max: 1120px;
+        --gutter: clamp(1.25rem, 4vw, 2.5rem);
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+        --radius-sm: 4px;
+        --radius-md: 8px;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+
+        --bg-page: #0e1012;
+        --bg-surface: #15181c;
+        --bg-surface-subtle: #1c2026;
+        --bg-nav-scrolled: rgba(14, 16, 18, 0.88);
+        --bg-code: #0a0c0e;
+        --bg-code-bar: #121519;
+
+        --text-primary: #f1f3f5;
+        --text-secondary: #a8b0b9;
+        --text-muted: #8d96a0;
+        --text-on-accent: #0e1012;
+
+        --accent: #f0652f;
+        --accent-hover: #ff7c47;
+        --go-accent: #38bdf8;
+
+        --border: #262b32;
+        --border-strong: #f1f3f5;
+        --grid-line: rgba(241, 243, 245, 0.045);
       }
 
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #0c0d10;
-          --bg-elevated: #13151a;
-          --bg-subtle: #191c22;
-          --bg-code: #101217;
-          --bg-code-bar: #171a21;
-          --text: #f4f4f5;
-          --text-secondary: #a1a1aa;
-          --text-muted: #71717a;
-          --border: #23262f;
-          --border-strong: #323643;
-          --zig: #f59e0b;
-          --zig-soft: rgba(245, 158, 11, 0.12);
-          --zig-border: rgba(245, 158, 11, 0.32);
-          --go: #38bdf8;
-          --go-soft: rgba(56, 189, 248, 0.12);
-          --go-border: rgba(56, 189, 248, 0.32);
-          --accent-fg: #09090b;
-          --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-          --shadow-md: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
-          --shadow-code: 0 24px 54px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
-        }
-      }
+          color-scheme: dark;
 
-      :root[data-theme="dark"] {
-        --bg: #0c0d10;
-        --bg-elevated: #13151a;
-        --bg-subtle: #191c22;
-        --bg-code: #101217;
-        --bg-code-bar: #171a21;
-        --text: #f4f4f5;
-        --text-secondary: #a1a1aa;
-        --text-muted: #71717a;
-        --border: #23262f;
-        --border-strong: #323643;
-        --zig: #f59e0b;
-        --zig-soft: rgba(245, 158, 11, 0.12);
-        --zig-border: rgba(245, 158, 11, 0.32);
-        --go: #38bdf8;
-        --go-soft: rgba(56, 189, 248, 0.12);
-        --go-border: rgba(56, 189, 248, 0.32);
-        --accent-fg: #09090b;
-        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-        --shadow-md: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
-        --shadow-code: 0 24px 54px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+          --bg-page: #0e1012;
+          --bg-surface: #15181c;
+          --bg-surface-subtle: #1c2026;
+          --bg-nav-scrolled: rgba(14, 16, 18, 0.88);
+          --bg-code: #0a0c0e;
+          --bg-code-bar: #121519;
+
+          --text-primary: #f1f3f5;
+          --text-secondary: #a8b0b9;
+          --text-muted: #8d96a0;
+          --text-on-accent: #0e1012;
+
+          --accent: #f0652f;
+          --accent-hover: #ff7c47;
+          --go-accent: #38bdf8;
+
+          --border: #262b32;
+          --border-strong: #f1f3f5;
+          --grid-line: rgba(241, 243, 245, 0.045);
+        }
       }
 
       *,
@@ -100,23 +130,28 @@
       }
 
       html {
-        background: var(--bg);
         scroll-behavior: smooth;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
+        -webkit-text-size-adjust: 100%;
       }
 
       body {
         margin: 0;
-        min-height: 100vh;
-        color: var(--text);
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--bg-page);
+        color: var(--text-primary);
         font-family: var(--font-sans);
-        font-size: 16px;
-        line-height: 1.6;
-        background:
-          radial-gradient(900px 420px at 12% -8%, var(--go-soft), transparent 65%),
-          radial-gradient(760px 380px at 88% -6%, var(--zig-soft), transparent 65%),
-          var(--bg);
+        font-size: var(--text-body);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+      }
+
+      ::selection {
+        background-color: var(--accent);
+        color: #ffffff;
       }
 
       a {
@@ -124,280 +159,314 @@
         text-decoration: none;
       }
 
+      svg {
+        display: block;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+
       code,
       pre {
         font-family: var(--font-mono);
       }
 
-      .container {
-        width: min(1120px, calc(100% - 40px));
-        margin: 0 auto;
+      :not(pre) > code {
+        font-size: var(--text-sm);
+        padding: 0.1rem 0.38rem;
+        border-radius: var(--radius-sm);
+        background-color: var(--bg-surface-subtle);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
       }
 
-      /* Top navigation */
-      .site-header {
-        position: sticky;
+      .mono {
+        font-family: var(--font-mono);
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .container {
+        width: 100%;
+        max-width: var(--container-max);
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+
+      /* Navigation */
+      .site-nav {
+        position: fixed;
         top: 0;
-        z-index: 20;
-        border-bottom: 1px solid var(--border);
-        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        left: 0;
+        right: 0;
+        z-index: 50;
+        border-bottom: 1px solid transparent;
+        background-color: transparent;
+        transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), backdrop-filter 200ms var(--ease-out);
+      }
+
+      .site-nav.is-scrolled {
+        background-color: var(--bg-nav-scrolled);
+        border-bottom-color: var(--border);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
       }
 
-      .header-inner {
+      .nav-inner {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        height: 64px;
-        gap: 1rem;
+        gap: 1.5rem;
+        height: 4.25rem;
       }
 
-      .brand {
+      .brand-wordmark {
         display: inline-flex;
-        align-items: center;
-        gap: 0.65rem;
+        align-items: baseline;
+        gap: 0.5rem;
+        font-size: 1.25rem;
         font-weight: 700;
-        font-size: 1.02rem;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.03em;
+        white-space: nowrap;
+        transition: color 180ms var(--ease-out);
+      }
+
+      .brand-wordmark:hover {
+        color: var(--accent);
       }
 
       .brand-mark {
-        display: inline-grid;
-        place-items: center;
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        background: var(--text);
-        color: var(--bg);
-        font-family: var(--font-mono);
-        font-size: 0.8rem;
-        font-weight: 700;
-        letter-spacing: -0.04em;
-        position: relative;
-        overflow: hidden;
+        width: 0.5rem;
+        height: 0.5rem;
+        background-color: var(--accent);
+        display: inline-block;
+        flex-shrink: 0;
       }
 
-      .brand-mark::after {
-        content: "";
-        position: absolute;
-        inset: auto 0 0 0;
-        height: 3px;
-        background: linear-gradient(90deg, var(--go), var(--zig));
-      }
-
-      .brand-version {
-        font-family: var(--font-mono);
-        font-size: 0.72rem;
+      .brand-release {
+        font-size: var(--text-sm);
         font-weight: 500;
         color: var(--text-muted);
-        padding: 0.14rem 0.45rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
       }
 
-      .nav-group {
+      .nav-actions {
         display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 1.65rem;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      .nav-link {
+        padding-block: 0.25rem;
+        white-space: nowrap;
+        transition: color 160ms var(--ease-out);
+      }
+
+      .nav-link:hover {
+        color: var(--text-primary);
+      }
+
+      .nav-link-accent {
+        color: var(--text-primary);
+        font-weight: 600;
+        display: inline-flex;
         align-items: center;
         gap: 0.25rem;
       }
 
-      .nav-link {
-        padding: 0.42rem 0.72rem;
-        border-radius: var(--radius-sm);
-        color: var(--text-secondary);
-        font-size: 0.9rem;
-        font-weight: 500;
-        transition: color 150ms ease, background-color 150ms ease;
-      }
-
-      .nav-link:hover,
-      .nav-link:focus-visible {
-        color: var(--text);
-        background: var(--bg-subtle);
-        outline: none;
+      .nav-link-accent:hover {
+        color: var(--accent);
       }
 
       .theme-toggle {
-        display: inline-grid;
-        place-items: center;
-        width: 34px;
-        height: 34px;
-        margin-left: 0.35rem;
-        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
         border: 1px solid var(--border);
         border-radius: var(--radius-sm);
-        background: var(--bg-elevated);
         color: var(--text-secondary);
-        cursor: pointer;
-        transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+        background-color: var(--bg-surface);
+        transition: border-color 180ms var(--ease-out), color 180ms var(--ease-out);
       }
 
-      .theme-toggle:hover,
-      .theme-toggle:focus-visible {
-        color: var(--text);
-        border-color: var(--border-strong);
-        background: var(--bg-subtle);
-        outline: none;
+      .theme-toggle:hover {
+        border-color: var(--text-primary);
+        color: var(--text-primary);
       }
 
       .theme-toggle svg {
-        width: 16px;
-        height: 16px;
+        width: 1rem;
+        height: 1rem;
       }
 
-      /* Hero */
-      main {
-        padding: 4.5rem 0 5.5rem;
+      .icon-sun {
+        display: none;
       }
 
+      :root[data-theme="dark"] .icon-sun {
+        display: block;
+      }
+
+      :root[data-theme="dark"] .icon-moon {
+        display: none;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .icon-sun {
+          display: block;
+        }
+
+        :root:not([data-theme="light"]) .icon-moon {
+          display: none;
+        }
+      }
+
+      /* Hero: Full-Width Architectural Headline + Wide Interactive Code Stage */
       .hero {
-        display: grid;
-        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-        gap: 3.5rem;
-        align-items: center;
+        position: relative;
+        padding-top: clamp(6.75rem, 11vh, 8.75rem);
+        padding-bottom: clamp(3.5rem, 7vh, 5rem);
+        border-bottom: 1px solid var(--border);
+        background-image:
+          linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+        background-size: 64px 64px;
+        background-position: top center;
       }
 
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.3rem 0.72rem;
-        margin-bottom: 1.35rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
-        box-shadow: var(--shadow-sm);
-        color: var(--text-secondary);
-        font-size: 0.8rem;
-        font-weight: 500;
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse 80% 65% at 50% 0%, transparent 45%, var(--bg-page) 100%);
       }
 
-      .badge-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--zig);
+      .hero-inner {
+        position: relative;
+        z-index: 1;
       }
 
-      .badge strong {
-        color: var(--text);
-        font-weight: 600;
-      }
-
-      .hero h1 {
+      .hero-title {
         margin: 0;
-        font-size: clamp(2.5rem, 5.2vw, 3.85rem);
-        font-weight: 750;
-        line-height: 1.08;
-        letter-spacing: -0.04em;
+        font-size: clamp(2.75rem, 7.2vw, 5.75rem);
+        font-weight: 700;
+        line-height: 0.98;
+        letter-spacing: -0.045em;
+        color: var(--text-primary);
+        text-align: left;
       }
 
-      .hero h1 .accent-go {
-        color: var(--go);
+      .hero-title-line {
+        display: block;
       }
 
-      .hero h1 .accent-zig {
-        color: var(--zig);
+      .accent-go {
+        color: var(--go-accent);
       }
 
-      .hero-desc {
-        margin: 1.35rem 0 0;
-        max-width: 540px;
+      .accent-zig {
+        color: var(--accent);
+      }
+
+      .hero-bar {
+        margin-top: clamp(1.75rem, 4vh, 2.5rem);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 1.5rem 3rem;
+      }
+
+      .hero-summary {
+        margin: 0;
+        max-width: 58ch;
+        font-size: var(--text-body);
         color: var(--text-secondary);
-        font-size: 1.07rem;
-        line-height: 1.68;
-      }
-
-      .hero-desc code {
-        font-size: 0.9em;
-        padding: 0.12rem 0.38rem;
-        border-radius: 6px;
-        background: var(--bg-subtle);
-        border: 1px solid var(--border);
-        color: var(--text);
-      }
-
-      .hero-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-        margin-top: 2rem;
-      }
-
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.7rem 1.2rem;
-        border-radius: 10px;
-        font-size: 0.92rem;
-        font-weight: 600;
-        border: 1px solid transparent;
-        transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-      }
-
-      .btn:focus-visible {
-        outline: 2px solid var(--go);
-        outline-offset: 2px;
       }
 
       .btn-primary {
-        background: var(--text);
-        color: var(--bg);
-        box-shadow: var(--shadow-sm);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.8rem 1.4rem;
+        background-color: var(--accent);
+        color: var(--text-on-accent);
+        font-size: var(--text-sm);
+        font-weight: 600;
+        border-radius: var(--radius-sm);
+        white-space: nowrap;
+        transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
       }
 
       .btn-primary:hover {
+        background-color: var(--accent-hover);
         transform: translateY(-1px);
-        box-shadow: var(--shadow-md);
       }
 
-      .btn-secondary {
-        background: var(--bg-elevated);
-        color: var(--text);
-        border-color: var(--border-strong);
-        box-shadow: var(--shadow-sm);
+      .btn-primary svg {
+        width: 1rem;
+        height: 1rem;
+        transition: transform 180ms var(--ease-out);
       }
 
-      .btn-secondary:hover {
-        transform: translateY(-1px);
-        background: var(--bg-subtle);
+      .btn-primary:hover svg {
+        transform: translateX(3px);
       }
 
-      .btn .tag-pill {
-        font-family: var(--font-mono);
-        font-size: 0.76rem;
-        font-weight: 500;
-        opacity: 0.78;
-      }
-
-      /* Install command bar */
-      .install-bar {
+      /* Install Strip */
+      .install-strip {
+        margin-top: 1.75rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 1rem 2rem;
+        font-size: var(--text-sm);
+      }
+
+      .install-inline {
+        display: inline-flex;
+        align-items: center;
         gap: 0.75rem;
-        margin-top: 1.5rem;
-        max-width: 540px;
-        padding: 0.55rem 0.65rem 0.55rem 0.9rem;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
-        box-shadow: var(--shadow-sm);
+        min-width: 0;
+        max-width: 100%;
       }
 
       .install-cmd {
         display: flex;
         align-items: center;
-        gap: 0.55rem;
+        gap: 0.5rem;
         min-width: 0;
         overflow-x: auto;
         white-space: nowrap;
         font-family: var(--font-mono);
-        font-size: 0.8rem;
+        font-size: var(--text-sm);
         color: var(--text-secondary);
         scrollbar-width: none;
       }
@@ -406,109 +475,132 @@
         display: none;
       }
 
-      .install-prompt {
-        color: var(--zig);
-        user-select: none;
-        font-weight: 700;
+      .install-cmd code {
+        background: none;
+        border: 0;
+        padding: 0;
+        color: var(--text-primary);
       }
 
-      .copy-btn {
-        flex: none;
+      .install-prompt {
+        color: var(--accent);
+        font-weight: 600;
+        user-select: none;
+      }
+
+      .inline-copy {
+        flex-shrink: 0;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-secondary);
+        padding: 0.25rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background-color: var(--bg-surface);
+        transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+      }
+
+      .inline-copy:hover {
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+      }
+
+      .install-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1.25rem;
+        color: var(--text-secondary);
+      }
+
+      .text-link {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        padding: 0.32rem 0.6rem;
-        border-radius: 7px;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-primary);
+        border-bottom: 1px solid var(--border-strong);
+        padding-bottom: 0.1rem;
+        transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+      }
+
+      .text-link:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+
+      /* Wide Interactive Code Stage */
+      .code-stage {
+        margin-top: clamp(2rem, 4.5vh, 2.75rem);
+        border-radius: var(--radius-md);
+        background-color: var(--bg-code);
         border: 1px solid var(--border);
-        background: var(--bg-subtle);
-        color: var(--text-secondary);
-        font-family: var(--font-sans);
-        font-size: 0.76rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
-      }
-
-      .copy-btn:hover,
-      .copy-btn:focus-visible {
-        color: var(--text);
-        border-color: var(--border-strong);
-        outline: none;
-      }
-
-      /* Code Showcase Panel */
-      .code-panel {
-        border-radius: var(--radius-lg);
-        background: var(--bg-code);
-        box-shadow: var(--shadow-code);
-        border: 1px solid rgba(255, 255, 255, 0.08);
         overflow: hidden;
-        color: #e4e4e7;
+        color: var(--code-text);
       }
 
       .code-header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
-        padding: 0.6rem 0.85rem;
-        background: var(--bg-code-bar);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        gap: 0.75rem;
+        padding: 0.65rem 1rem;
+        background-color: var(--bg-code-bar);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       }
 
       .code-tabs {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 0.25rem;
+        background-color: rgba(255, 255, 255, 0.04);
+        padding: 0.2rem;
+        border-radius: var(--radius-sm);
       }
 
       .code-tab {
-        padding: 0.32rem 0.68rem;
-        border: none;
-        border-radius: 7px;
-        background: transparent;
-        color: #8f96a3;
+        padding: 0.32rem 0.75rem;
+        border-radius: 3px;
+        color: var(--code-muted);
         font-family: var(--font-mono);
-        font-size: 0.76rem;
+        font-size: var(--text-sm);
         font-weight: 500;
-        cursor: pointer;
-        transition: color 140ms ease, background-color 140ms ease;
+        transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
       }
 
       .code-tab:hover {
-        color: #d4d4d8;
+        color: var(--code-text);
       }
 
       .code-tab[aria-selected="true"] {
-        color: #f4f4f5;
-        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.12);
       }
 
       .code-copy {
-        padding: 0.28rem 0.58rem;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(255, 255, 255, 0.04);
-        color: #a1a1aa;
-        font-family: var(--font-sans);
-        font-size: 0.74rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: var(--code-muted);
+        font-size: var(--text-sm);
         font-weight: 500;
-        cursor: pointer;
-        transition: color 140ms ease, background-color 140ms ease;
+        transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
       }
 
       .code-copy:hover {
-        color: #f4f4f5;
-        background: rgba(255, 255, 255, 0.09);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.35);
       }
 
       .code-body {
         margin: 0;
-        padding: 1.35rem 1.4rem;
+        padding: 1.4rem 1.5rem;
         overflow-x: auto;
-        font-size: 0.82rem;
-        line-height: 1.78;
-        color: #e4e4e7;
+        font-size: var(--text-sm);
+        line-height: 1.75;
+        color: var(--code-text);
         tab-size: 4;
       }
 
@@ -516,70 +608,70 @@
         display: none;
       }
 
-      .tok-cm { color: #737b8c; font-style: italic; }
-      .tok-kw { color: #c084fc; }
-      .tok-ty { color: #38bdf8; }
-      .tok-fn { color: #fbbf24; }
-      .tok-st { color: #86efac; }
-      .tok-nu { color: #fb923c; }
+      .tok-cm { color: var(--tok-cm); font-style: italic; }
+      .tok-kw { color: var(--tok-kw); }
+      .tok-ty { color: var(--tok-ty); }
+      .tok-fn { color: var(--tok-fn); }
+      .tok-st { color: var(--tok-st); }
+      .tok-nu { color: var(--tok-nu); }
 
       .code-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0.6rem 1.2rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
-        background: rgba(255, 255, 255, 0.015);
-        font-size: 0.75rem;
-        color: #8f96a3;
-      }
-
-      .code-footer span {
+        padding: 0.65rem 1.5rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
         font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        color: var(--code-muted);
       }
 
-      /* Sections */
+      /* Main Sections */
+      .site-main {
+        flex: 1;
+        padding-bottom: clamp(4rem, 8vw, 6rem);
+      }
+
       .section {
-        margin-top: 5.5rem;
+        padding-top: clamp(3.5rem, 6.5vw, 5rem);
       }
 
-      .section-head {
+      .section + .section {
+        border-top: 1px solid var(--border);
+        margin-top: clamp(3.5rem, 6.5vw, 5rem);
+      }
+
+      .section-header {
         display: flex;
-        align-items: flex-end;
+        flex-wrap: wrap;
+        align-items: baseline;
         justify-content: space-between;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
+        gap: 0.75rem 2rem;
+        margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
       }
 
-      .section-kicker {
-        margin: 0 0 0.35rem;
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--go);
-      }
-
-      .section-head h2 {
+      .section-title {
         margin: 0;
-        font-size: 1.6rem;
+        font-size: var(--text-heading);
         font-weight: 700;
         letter-spacing: -0.03em;
         line-height: 1.2;
       }
 
-      .section-head p {
+      .section-note {
         margin: 0;
+        font-size: var(--text-body);
         color: var(--text-secondary);
-        font-size: 0.92rem;
+        max-width: 60ch;
       }
 
-      /* Documentation Version Cards */
+      /* Documentation Builds + Guides */
       .docs-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.25rem;
+        gap: 1px;
+        background-color: var(--border);
+        border: 1px solid var(--border);
       }
 
       .doc-card {
@@ -587,298 +679,248 @@
         flex-direction: column;
         justify-content: space-between;
         gap: 1.5rem;
-        padding: 1.75rem;
-        border-radius: var(--radius-lg);
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
-        box-shadow: var(--shadow-sm);
-        transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+        padding: clamp(1.5rem, 3vw, 2.25rem);
+        background-color: var(--bg-surface);
+        transition: background-color 180ms var(--ease-out);
       }
 
-      .doc-card:hover,
-      .doc-card:focus-visible {
-        transform: translateY(-3px);
-        box-shadow: var(--shadow-md);
-        outline: none;
+      .doc-card:hover {
+        background-color: var(--bg-surface-subtle);
       }
 
-      .doc-card.stable:hover,
-      .doc-card.stable:focus-visible {
-        border-color: var(--go-border);
-      }
-
-      .doc-card.dev:hover,
-      .doc-card.dev:focus-visible {
-        border-color: var(--zig-border);
-      }
-
-      .doc-card-top {
+      .doc-top {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 1rem;
       }
 
-      .doc-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.24rem 0.62rem;
-        border-radius: 999px;
-        font-family: var(--font-mono);
-        font-size: 0.72rem;
+      .doc-label {
+        font-size: var(--text-sm);
         font-weight: 600;
-        letter-spacing: 0.02em;
+        color: var(--accent);
       }
 
-      .doc-card.stable .doc-pill {
-        color: var(--go);
-        background: var(--go-soft);
-        border: 1px solid var(--go-border);
-      }
-
-      .doc-card.dev .doc-pill {
-        color: var(--zig);
-        background: var(--zig-soft);
-        border: 1px solid var(--zig-border);
+      .doc-card.is-dev .doc-label {
+        color: var(--go-accent);
       }
 
       .doc-arrow {
-        display: inline-grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
+        width: 1.15rem;
+        height: 1.15rem;
         color: var(--text-muted);
-        transition: transform 160ms ease, color 160ms ease, border-color 160ms ease;
+        transition: transform 180ms var(--ease-out), color 180ms var(--ease-out);
       }
 
       .doc-card:hover .doc-arrow {
-        color: var(--text);
-        border-color: var(--border-strong);
-        transform: translate(2px, -2px);
+        color: var(--accent);
+        transform: translate(3px, -3px);
       }
 
       .doc-card h3 {
-        margin: 0;
+        margin: 0.85rem 0 0;
         font-family: var(--font-mono);
-        font-size: 1.55rem;
+        font-size: var(--text-heading);
         font-weight: 700;
         letter-spacing: -0.03em;
+        color: var(--text-primary);
       }
 
       .doc-card p {
-        margin: 0.45rem 0 0;
+        margin: 0.55rem 0 0;
+        font-size: var(--text-body);
         color: var(--text-secondary);
-        font-size: 0.94rem;
+        max-width: 52ch;
       }
 
       .doc-meta {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
         padding-top: 1rem;
         border-top: 1px solid var(--border);
-        color: var(--text-muted);
-        font-family: var(--font-mono);
-        font-size: 0.76rem;
-      }
-
-      /* Guides strip */
-      .guides-strip {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.9rem;
-        margin-top: 1.25rem;
-      }
-
-      .guide-link {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.95rem 1.15rem;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
-        transition: border-color 150ms ease, background-color 150ms ease;
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        color: var(--text-muted);
       }
 
-      .guide-link:hover,
-      .guide-link:focus-visible {
-        border-color: var(--border-strong);
-        background: var(--bg-subtle);
-        outline: none;
+      .guides-grid {
+        margin-top: 1.5rem;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1px;
+        background-color: var(--border);
+        border: 1px solid var(--border);
+      }
+
+      .guide-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.15rem 1.35rem;
+        background-color: var(--bg-surface);
+        transition: background-color 180ms var(--ease-out);
+      }
+
+      .guide-item:hover {
+        background-color: var(--bg-surface-subtle);
       }
 
       .guide-title {
         display: block;
-        font-size: 0.9rem;
+        font-size: var(--text-body);
         font-weight: 600;
+        color: var(--text-primary);
       }
 
-      .guide-sub {
+      .guide-path {
         display: block;
-        font-size: 0.78rem;
+        margin-top: 0.15rem;
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
         color: var(--text-muted);
       }
 
-      .guide-icon {
+      .guide-arrow {
+        width: 1rem;
+        height: 1rem;
         color: var(--text-muted);
-        font-size: 0.95rem;
+        flex-shrink: 0;
+        transition: transform 180ms var(--ease-out), color 180ms var(--ease-out);
       }
 
-      /* Design Principles */
+      .guide-item:hover .guide-arrow {
+        color: var(--accent);
+        transform: translate(2px, -2px);
+      }
+
+      /* Design Principles (2x2 Architectural Grid) */
       .principles-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        background-color: var(--border);
+        border: 1px solid var(--border);
       }
 
       .principle {
-        padding: 1.35rem;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
-      }
-
-      .principle-num {
-        font-family: var(--font-mono);
-        font-size: 0.74rem;
-        font-weight: 600;
-        color: var(--zig);
-        margin-bottom: 0.7rem;
+        padding: clamp(1.5rem, 3vw, 2rem);
+        background-color: var(--bg-surface);
       }
 
       .principle h3 {
-        margin: 0 0 0.45rem;
-        font-size: 0.98rem;
-        font-weight: 650;
-        letter-spacing: -0.015em;
+        margin: 0;
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
       }
 
       .principle p {
-        margin: 0;
+        margin: 0.6rem 0 0;
+        font-size: var(--text-body);
         color: var(--text-secondary);
-        font-size: 0.87rem;
-        line-height: 1.58;
+        max-width: 54ch;
       }
 
-      .principle code {
-        font-size: 0.84em;
-        color: var(--text);
+      /* Included Modules — Swiss Ledger Table (zero badge clutter) */
+      .pkg-ledger {
+        border-top: 1px solid var(--border-strong);
       }
 
-      /* Package Overview */
-      .pkg-grid {
+      .pkg-row {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1rem;
+        grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+        align-items: baseline;
+        gap: 0.5rem 2.5rem;
+        padding-block: 1.25rem;
+        border-bottom: 1px solid var(--border);
       }
 
-      .pkg-group {
-        padding: 1.3rem 1.35rem;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border);
-        background: var(--bg-elevated);
+      .pkg-category {
+        margin: 0;
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
       }
 
-      .pkg-group h3 {
-        margin: 0 0 0.85rem;
-        font-size: 0.86rem;
-        font-weight: 650;
-        color: var(--text-secondary);
-        letter-spacing: -0.01em;
-      }
-
-      .pkg-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.42rem;
-      }
-
-      .pkg-tag {
-        padding: 0.24rem 0.55rem;
-        border-radius: 6px;
-        border: 1px solid var(--border);
-        background: var(--bg-subtle);
+      .pkg-list {
+        margin: 0;
         font-family: var(--font-mono);
-        font-size: 0.76rem;
-        color: var(--text);
+        font-size: var(--text-sm);
+        color: var(--text-secondary);
+        line-height: 1.85;
+      }
+
+      .pkg-sep {
+        color: var(--text-muted);
+        margin-inline: 0.45rem;
       }
 
       /* Footer */
       .site-footer {
         border-top: 1px solid var(--border);
-        padding: 2rem 0 2.75rem;
+        padding-block: 2.25rem;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
       }
 
       .footer-inner {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 1rem;
-        font-size: 0.85rem;
-        color: var(--text-muted);
+        gap: 1rem 2rem;
       }
 
       .footer-links {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 1.25rem;
       }
 
+      .footer-links a {
+        transition: color 160ms var(--ease-out);
+      }
+
       .footer-links a:hover {
-        color: var(--text);
+        color: var(--accent);
       }
 
       /* Responsive */
-      @media (max-width: 960px) {
-        .hero {
-          grid-template-columns: 1fr;
-          gap: 2.5rem;
+      @media (max-width: 900px) {
+        .hero-bar,
+        .docs-grid,
+        .guides-grid,
+        .principles-grid,
+        .pkg-row {
+          grid-template-columns: minmax(0, 1fr);
         }
 
-        .principles-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .pkg-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+        .pkg-row {
+          gap: 0.35rem;
         }
       }
 
-      @media (max-width: 680px) {
-        .container {
-          width: min(100% - 28px, 1120px);
+      @media (max-width: 640px) {
+        .nav-inner {
+          gap: 0.75rem;
         }
 
-        main {
-          padding: 3rem 0 4rem;
+        .nav-links {
+          gap: 1rem;
         }
 
-        .brand-version,
+        .brand-release,
         .nav-hide-sm {
           display: none;
         }
 
-        .section {
-          margin-top: 4rem;
-        }
-
-        .section-head {
+        .code-footer {
           flex-direction: column;
           align-items: flex-start;
-          gap: 0.4rem;
-        }
-
-        .docs-grid,
-        .guides-strip,
-        .principles-grid,
-        .pkg-grid {
-          grid-template-columns: 1fr;
+          gap: 0.25rem;
         }
       }
 
@@ -896,70 +938,81 @@
     </style>
   </head>
   <body>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand" href=".">
-          <span class="brand-mark" aria-hidden="true">sg</span>
+    <nav id="site-nav" class="site-nav" aria-label="Primary">
+      <div class="container nav-inner">
+        <a class="brand-wordmark" href=".">
+          <span class="brand-mark" aria-hidden="true"></span>
           <span>stdgo</span>
-          <span class="brand-version">__LATEST_TAG__</span>
+          <span class="brand-release mono">__LATEST_TAG__</span>
         </a>
-        <nav class="nav-group" aria-label="Primary navigation">
-          <a class="nav-link" href="#docs">API Docs</a>
-          <a class="nav-link nav-hide-sm" href="#packages">Packages</a>
-          <a class="nav-link nav-hide-sm" href="https://github.com/jiacai2050/stdgo/blob/main/CHANGELOG.md">Changelog</a>
-          <a class="nav-link" href="https://github.com/jiacai2050/stdgo">GitHub ↗</a>
-          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+
+        <div class="nav-actions">
+          <div class="nav-links">
+            <a class="nav-link" href="#docs">API Docs</a>
+            <a class="nav-link nav-hide-sm" href="#packages">Packages</a>
+            <a class="nav-link nav-hide-sm" href="https://github.com/jiacai2050/stdgo/blob/main/CHANGELOG.md">Changelog</a>
+            <a class="nav-link nav-link-accent" href="https://github.com/jiacai2050/stdgo">
+              <span>GitHub</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+          </div>
+
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
             </svg>
           </button>
-        </nav>
+        </div>
       </div>
-    </header>
+    </nav>
 
-    <main class="container">
-      <section class="hero" aria-labelledby="hero-title">
-        <div>
-          <div class="badge">
-            <span class="badge-dot" aria-hidden="true"></span>
-            <span>Built for <strong>Zig 0.17.x</strong> · Zero hidden state</span>
-          </div>
-          <h1 id="hero-title">
-            <span class="accent-go">Go</span> ergonomics.<br>
-            <span class="accent-zig">Zig</span> foundations.
-          </h1>
-          <p class="hero-desc">
-            A practical standard-library companion for Zig: native <code>std.Io</code> streams,
-            explicit allocators and I/O, and familiar high-utility packages with zero C dependencies by default.
+    <header class="hero">
+      <div class="container hero-inner">
+        <h1 class="hero-title">
+          <span class="hero-title-line"><span class="accent-go">Go's</span> stdlib,</span>
+          <span class="hero-title-line">written in <span class="accent-zig">Zig</span>.</span>
+        </h1>
+
+        <div class="hero-bar">
+          <p class="hero-summary">
+            Familiar Go standard library APIs built natively on Zig's <code>std.Io</code>, with explicit allocators, zero hidden globals, and zero C dependencies by default.
           </p>
 
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="__LATEST_TAG__/">
-              <span>Read API Docs</span>
-              <span class="tag-pill">__LATEST_TAG__</span>
-            </a>
-            <a class="btn btn-secondary" href="main/">
-              <span>Explore main</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
+          <a class="btn-primary" href="__LATEST_TAG__/">
+            <span>Read API Docs (__LATEST_TAG__)</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+            </svg>
+          </a>
+        </div>
 
-          <div class="install-bar" aria-label="Install command">
+        <div class="install-strip">
+          <div class="install-inline" aria-label="Install command">
             <div class="install-cmd">
-              <span class="install-prompt">$</span>
+              <span class="install-prompt" aria-hidden="true">$</span>
               <code id="install-text">zig fetch --save git+https://github.com/jiacai2050/stdgo.git#__LATEST_TAG__</code>
             </div>
-            <button class="copy-btn" type="button" data-copy="#install-text">Copy</button>
+            <button class="inline-copy" type="button" data-copy="#install-text">Copy</button>
+          </div>
+
+          <div class="install-links">
+            <a class="text-link" href="main/">Explore main docs</a>
+            <a class="text-link" href="https://github.com/jiacai2050/stdgo">Source on GitHub</a>
           </div>
         </div>
 
-        <div class="code-panel" aria-label="Zig code examples">
+        <div class="code-stage" aria-label="Zig code examples">
           <div class="code-header">
             <div class="code-tabs" role="tablist" aria-label="Example snippets">
-              <button class="code-tab" role="tab" aria-selected="true" aria-controls="panel-parse" id="tab-parse" type="button">parse.zig</button>
-              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-slog" id="tab-slog" type="button">slog.zig</button>
-              <button class="code-tab" role="tab" aria-selected="false" aria-controls="panel-errgroup" id="tab-errgroup" type="button">errgroup.zig</button>
+              <button class="code-tab" role="tab" aria-selected="true" tabindex="0" aria-controls="panel-parse" id="tab-parse" type="button">parse.zig</button>
+              <button class="code-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-slog" id="tab-slog" type="button">slog.zig</button>
+              <button class="code-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-errgroup" id="tab-errgroup" type="button">errgroup.zig</button>
             </div>
             <button class="code-copy" id="code-copy" type="button">Copy</button>
           </div>
@@ -1015,188 +1068,170 @@
 }</code></pre>
 
           <div class="code-footer">
-            <span>Zig 0.17 · Explicit DI</span>
+            <span>Explicit Allocator &amp; std.Io</span>
             <span>MIT License</span>
           </div>
         </div>
-      </section>
+      </div>
+    </header>
 
+    <main class="site-main">
       <section class="section" id="docs" aria-labelledby="docs-heading">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">API Reference</p>
-            <h2 id="docs-heading">Choose a documentation build</h2>
+        <div class="container">
+          <div class="section-header">
+            <h2 class="section-title" id="docs-heading">API Reference &amp; Guides</h2>
+            <p class="section-note">Generated directly with <code>zig build docs</code> from the source tree.</p>
           </div>
-          <p>Generated directly with <code>zig build docs</code> from the source tree.</p>
-        </div>
 
-        <div class="docs-grid">
-          <a class="doc-card stable" href="__LATEST_TAG__/">
-            <div>
-              <div class="doc-card-top">
-                <span class="doc-pill">Stable Release</span>
-                <span class="doc-arrow" aria-hidden="true">↗</span>
+          <div class="docs-grid">
+            <a class="doc-card" href="__LATEST_TAG__/">
+              <div>
+                <div class="doc-top">
+                  <span class="doc-label">Stable release</span>
+                  <svg class="doc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </div>
+                <h3>__LATEST_TAG__</h3>
+                <p>Recommended reference for projects pinned to the latest tagged release.</p>
               </div>
-              <h3 style="margin-top: 1.35rem;">__LATEST_TAG__</h3>
-              <p>Recommended reference for projects pinned to the latest tagged release.</p>
-            </div>
-            <div class="doc-meta">
-              <span>/__LATEST_TAG__/</span>
-              <span>·</span>
-              <span>Tagged snapshot</span>
-            </div>
-          </a>
-
-          <a class="doc-card dev" href="main/">
-            <div>
-              <div class="doc-card-top">
-                <span class="doc-pill">Development</span>
-                <span class="doc-arrow" aria-hidden="true">↗</span>
+              <div class="doc-meta">
+                <span>/__LATEST_TAG__/</span>
+                <span>Tagged snapshot</span>
               </div>
-              <h3 style="margin-top: 1.35rem;">main</h3>
-              <p>Tracking the bleeding-edge branch with upcoming modules and API updates.</p>
-            </div>
-            <div class="doc-meta">
-              <span>/main/</span>
-              <span>·</span>
-              <span>Continuous build</span>
-            </div>
-          </a>
-        </div>
+            </a>
 
-        <div class="guides-strip" aria-label="Design guides">
-          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/io-design.md">
-            <div>
-              <span class="guide-title">I/O Stream Architecture</span>
-              <span class="guide-sub">docs/io-design.md</span>
-            </div>
-            <span class="guide-icon" aria-hidden="true">↗</span>
-          </a>
-          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/timeouts.md">
-            <div>
-              <span class="guide-title">Timeouts &amp; Cancellation</span>
-              <span class="guide-sub">docs/timeouts.md</span>
-            </div>
-            <span class="guide-icon" aria-hidden="true">↗</span>
-          </a>
-          <a class="guide-link" href="https://github.com/jiacai2050/stdgo/blob/main/docs/database.md">
-            <div>
-              <span class="guide-title">SQL &amp; Connection Pooling</span>
-              <span class="guide-sub">docs/database.md</span>
-            </div>
-            <span class="guide-icon" aria-hidden="true">↗</span>
-          </a>
+            <a class="doc-card is-dev" href="main/">
+              <div>
+                <div class="doc-top">
+                  <span class="doc-label">Development branch</span>
+                  <svg class="doc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </div>
+                <h3>main</h3>
+                <p>Tracking the latest commits with upcoming modules and API refinements.</p>
+              </div>
+              <div class="doc-meta">
+                <span>/main/</span>
+                <span>Continuous build</span>
+              </div>
+            </a>
+          </div>
+
+          <div class="guides-grid" aria-label="Design guides">
+            <a class="guide-item" href="https://github.com/jiacai2050/stdgo/blob/main/docs/io-design.md">
+              <div>
+                <span class="guide-title">I/O Stream Architecture</span>
+                <span class="guide-path">docs/io-design.md</span>
+              </div>
+              <svg class="guide-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+
+            <a class="guide-item" href="https://github.com/jiacai2050/stdgo/blob/main/docs/timeouts.md">
+              <div>
+                <span class="guide-title">Timeouts &amp; Cancellation</span>
+                <span class="guide-path">docs/timeouts.md</span>
+              </div>
+              <svg class="guide-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+
+            <a class="guide-item" href="https://github.com/jiacai2050/stdgo/blob/main/docs/database.md">
+              <div>
+                <span class="guide-title">SQL &amp; Connection Pooling</span>
+                <span class="guide-path">docs/database.md</span>
+              </div>
+              <svg class="guide-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+          </div>
         </div>
       </section>
 
       <section class="section" aria-labelledby="principles-heading">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">Architecture</p>
-            <h2 id="principles-heading">Built the Zig way</h2>
+        <div class="container">
+          <div class="section-header">
+            <h2 class="section-title" id="principles-heading">Built the Zig Way</h2>
+            <p class="section-note">Go developer ergonomics without giving up Zig's explicit control.</p>
           </div>
-          <p>Go developer experience without sacrificing Zig's explicit control.</p>
-        </div>
 
-        <div class="principles-grid">
-          <article class="principle">
-            <div class="principle-num">01</div>
-            <h3>Explicit Injection</h3>
-            <p>Every allocating or I/O API takes <code>std.mem.Allocator</code> and <code>std.Io</code> explicitly—no hidden globals or runtime shims.</p>
-          </article>
-          <article class="principle">
-            <div class="principle-num">02</div>
-            <h3>Native 0.17 Streams</h3>
-            <p><code>stdgo.io.Reader</code> and <code>Writer</code> alias <code>std.Io</code> directly for zero-copy streaming across HTTP, compression, and archives.</p>
-          </article>
-          <article class="principle">
-            <div class="principle-num">03</div>
-            <h3>Native Deadlines</h3>
-            <p>Cooperative cancellation via <code>std.Io.Future</code>, <code>CancelSource</code>, and explicit <code>Deadline</code> values instead of opaque contexts.</p>
-          </article>
-          <article class="principle">
-            <div class="principle-num">04</div>
-            <h3>Zero C by Default</h3>
-            <p>Pure Zig implementations across the core suite, with optional <code>-Dsqlite=true</code> when you want the SQLite driver.</p>
-          </article>
+          <div class="principles-grid">
+            <article class="principle">
+              <h3>Explicit Dependency Injection</h3>
+              <p>
+                Every allocating or I/O API takes <code>std.mem.Allocator</code> and <code>std.Io</code> explicitly, with zero hidden globals or runtime shims.
+              </p>
+            </article>
+            <article class="principle">
+              <h3>Native std.Io Streams</h3>
+              <p>
+                <code>stdgo.io.Reader</code> and <code>Writer</code> alias <code>std.Io</code> directly for zero-copy streaming across HTTP, compression, and archives.
+              </p>
+            </article>
+            <article class="principle">
+              <h3>Structured Deadlines</h3>
+              <p>
+                Cooperative cancellation via <code>std.Io.Future</code>, <code>CancelSource</code>, and explicit <code>Deadline</code> values instead of opaque contexts.
+              </p>
+            </article>
+            <article class="principle">
+              <h3>Zero C Dependencies by Default</h3>
+              <p>
+                Pure Zig implementations across the core suite, with optional <code>-Dsqlite=true</code> when you need the embedded SQLite driver.
+              </p>
+            </article>
+          </div>
         </div>
       </section>
 
       <section class="section" id="packages" aria-labelledby="packages-heading">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">Package Ecosystem</p>
-            <h2 id="packages-heading">Included modules</h2>
+        <div class="container">
+          <div class="section-header">
+            <h2 class="section-title" id="packages-heading">Included Modules</h2>
+            <p class="section-note tabular">30+ top-level packages verified with comprehensive unit tests.</p>
           </div>
-          <p>30+ top-level packages verified with comprehensive unit tests.</p>
-        </div>
 
-        <div class="pkg-grid">
-          <div class="pkg-group">
-            <h3>I/O, Files &amp; OS</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">io</span>
-              <span class="pkg-tag">io.fs</span>
-              <span class="pkg-tag">bufio</span>
-              <span class="pkg-tag">os</span>
-              <span class="pkg-tag">path</span>
-              <span class="pkg-tag">flag</span>
+          <div class="pkg-ledger">
+            <div class="pkg-row">
+              <h3 class="pkg-category">I/O, Files &amp; OS</h3>
+              <p class="pkg-list">
+                io<span class="pkg-sep">/</span>io.fs<span class="pkg-sep">/</span>bufio<span class="pkg-sep">/</span>os<span class="pkg-sep">/</span>path<span class="pkg-sep">/</span>flag
+              </p>
             </div>
-          </div>
-          <div class="pkg-group">
-            <h3>Networking &amp; Web</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">net</span>
-              <span class="pkg-tag">net.http</span>
-              <span class="pkg-tag">net.url</span>
-              <span class="pkg-tag">net.mail</span>
-              <span class="pkg-tag">net.textproto</span>
-              <span class="pkg-tag">mime</span>
+            <div class="pkg-row">
+              <h3 class="pkg-category">Networking &amp; Web</h3>
+              <p class="pkg-list">
+                net<span class="pkg-sep">/</span>net.http<span class="pkg-sep">/</span>net.url<span class="pkg-sep">/</span>net.mail<span class="pkg-sep">/</span>net.textproto<span class="pkg-sep">/</span>mime
+              </p>
             </div>
-          </div>
-          <div class="pkg-group">
-            <h3>Encoding &amp; Formats</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">encoding.json</span>
-              <span class="pkg-tag">encoding.csv</span>
-              <span class="pkg-tag">encoding.xml</span>
-              <span class="pkg-tag">encoding.base64</span>
-              <span class="pkg-tag">encoding.hex</span>
-              <span class="pkg-tag">encoding.binary</span>
+            <div class="pkg-row">
+              <h3 class="pkg-category">Encoding &amp; Formats</h3>
+              <p class="pkg-list">
+                encoding.json<span class="pkg-sep">/</span>encoding.csv<span class="pkg-sep">/</span>encoding.xml<span class="pkg-sep">/</span>encoding.base64<span class="pkg-sep">/</span>encoding.hex<span class="pkg-sep">/</span>encoding.binary
+              </p>
             </div>
-          </div>
-          <div class="pkg-group">
-            <h3>Text &amp; Templates</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">bytes</span>
-              <span class="pkg-tag">strings</span>
-              <span class="pkg-tag">strconv</span>
-              <span class="pkg-tag">regexp</span>
-              <span class="pkg-tag">unicode</span>
-              <span class="pkg-tag">text.template</span>
-              <span class="pkg-tag">html.template</span>
+            <div class="pkg-row">
+              <h3 class="pkg-category">Text &amp; Templates</h3>
+              <p class="pkg-list">
+                bytes<span class="pkg-sep">/</span>strings<span class="pkg-sep">/</span>strconv<span class="pkg-sep">/</span>regexp<span class="pkg-sep">/</span>unicode<span class="pkg-sep">/</span>text.template<span class="pkg-sep">/</span>html.template
+              </p>
             </div>
-          </div>
-          <div class="pkg-group">
-            <h3>Concurrency, Time &amp; SQL</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">sync</span>
-              <span class="pkg-tag">time</span>
-              <span class="pkg-tag">database.sql</span>
-              <span class="pkg-tag">log.slog</span>
-              <span class="pkg-tag">expvar</span>
-              <span class="pkg-tag">testing</span>
+            <div class="pkg-row">
+              <h3 class="pkg-category">Concurrency, Time &amp; SQL</h3>
+              <p class="pkg-list">
+                sync<span class="pkg-sep">/</span>time<span class="pkg-sep">/</span>database.sql<span class="pkg-sep">/</span>log.slog<span class="pkg-sep">/</span>expvar<span class="pkg-sep">/</span>testing
+              </p>
             </div>
-          </div>
-          <div class="pkg-group">
-            <h3>Archives, Crypto &amp; Binary</h3>
-            <div class="pkg-tags">
-              <span class="pkg-tag">archive</span>
-              <span class="pkg-tag">compress</span>
-              <span class="pkg-tag">crypto</span>
-              <span class="pkg-tag">hash</span>
-              <span class="pkg-tag">image</span>
-              <span class="pkg-tag">debug</span>
+            <div class="pkg-row">
+              <h3 class="pkg-category">Archives, Crypto &amp; Binary</h3>
+              <p class="pkg-list">
+                archive<span class="pkg-sep">/</span>compress<span class="pkg-sep">/</span>crypto<span class="pkg-sep">/</span>hash<span class="pkg-sep">/</span>image<span class="pkg-sep">/</span>debug
+              </p>
             </div>
           </div>
         </div>
@@ -1216,61 +1251,126 @@
     </footer>
 
     <script>
-      (function () {
-        // Theme switcher
-        var toggle = document.getElementById("theme-toggle");
+      (() => {
+        const root = document.documentElement;
+        const THEME_KEY = "stdgo-theme";
+        const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+        const getSystemTheme = () => (darkMedia.matches ? "dark" : "light");
+
+        const getSavedTheme = () => {
+          try {
+            const saved = localStorage.getItem(THEME_KEY);
+            if (saved === "light" || saved === "dark") return saved;
+          } catch (_) {}
+          return null;
+        };
+
+        const syncToggleLabel = (effectiveTheme) => {
+          const btn = document.getElementById("theme-toggle");
+          if (btn) {
+            const next = effectiveTheme === "dark" ? "light" : "dark";
+            btn.setAttribute("aria-label", `Switch to ${next} theme`);
+            btn.setAttribute("title", `Switch to ${next} theme`);
+          }
+        };
+
+        const applyTheme = (savedTheme) => {
+          if (savedTheme === "light" || savedTheme === "dark") {
+            root.setAttribute("data-theme", savedTheme);
+            syncToggleLabel(savedTheme);
+          } else {
+            root.removeAttribute("data-theme");
+            syncToggleLabel(getSystemTheme());
+          }
+        };
+
+        applyTheme(getSavedTheme());
+
+        darkMedia.addEventListener("change", () => {
+          if (!getSavedTheme()) applyTheme(null);
+        });
+
+        const toggle = document.getElementById("theme-toggle");
         if (toggle) {
-          toggle.addEventListener("click", function () {
-            var root = document.documentElement;
-            var current = root.getAttribute("data-theme");
-            var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-            var next = current ? (current === "dark" ? "light" : "dark") : (prefersDark ? "light" : "dark");
-            root.setAttribute("data-theme", next);
-            try {
-              localStorage.setItem("stdgo-theme", next);
-            } catch (e) {}
+          toggle.addEventListener("click", () => {
+            const effective = root.getAttribute("data-theme") || getSystemTheme();
+            const next = effective === "dark" ? "light" : "dark";
+            if (next === getSystemTheme()) {
+              applyTheme(null);
+              try {
+                localStorage.removeItem(THEME_KEY);
+              } catch (_) {}
+            } else {
+              applyTheme(next);
+              try {
+                localStorage.setItem(THEME_KEY, next);
+              } catch (_) {}
+            }
           });
         }
 
-        // Code snippet tabs
-        var tabs = Array.prototype.slice.call(document.querySelectorAll(".code-tab"));
-        var panels = Array.prototype.slice.call(document.querySelectorAll(".code-body"));
-        tabs.forEach(function (tab) {
-          tab.addEventListener("click", function () {
-            var targetId = tab.getAttribute("aria-controls");
-            tabs.forEach(function (t) {
-              t.setAttribute("aria-selected", t === tab ? "true" : "false");
-            });
-            panels.forEach(function (p) {
-              p.hidden = p.id !== targetId;
-            });
+        // Scroll header separation
+        const nav = document.getElementById("site-nav");
+        if (nav) {
+          const syncNav = () => nav.classList.toggle("is-scrolled", window.scrollY > 24);
+          syncNav();
+          window.addEventListener("scroll", syncNav, { passive: true });
+        }
+
+        // Code snippet tabs with keyboard navigation
+        const tabs = Array.from(document.querySelectorAll(".code-tab"));
+        const panels = Array.from(document.querySelectorAll(".code-body"));
+        const activateTab = (tab) => {
+          const targetId = tab.getAttribute("aria-controls");
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.setAttribute("aria-selected", String(active));
+            t.setAttribute("tabindex", active ? "0" : "-1");
+          });
+          panels.forEach((p) => {
+            p.hidden = p.id !== targetId;
+          });
+        };
+
+        tabs.forEach((tab, index) => {
+          tab.addEventListener("click", () => activateTab(tab));
+          tab.addEventListener("keydown", (event) => {
+            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+            event.preventDefault();
+            const step = event.key === "ArrowRight" ? 1 : -1;
+            const next = tabs[(index + step + tabs.length) % tabs.length];
+            next.focus();
+            activateTab(next);
           });
         });
 
-        // Clipboard helper
-        function copyText(text, btn) {
+        // Clipboard helpers
+        const copyText = (text, btn) => {
           if (!navigator.clipboard) return;
-          navigator.clipboard.writeText(text).then(function () {
-            var orig = btn.textContent;
-            btn.textContent = "Copied";
-            setTimeout(function () {
-              btn.textContent = orig;
-            }, 1400);
-          }).catch(function () {});
-        }
+          navigator.clipboard
+            .writeText(text)
+            .then(() => {
+              const orig = btn.textContent;
+              btn.textContent = "Copied";
+              window.setTimeout(() => {
+                btn.textContent = orig;
+              }, 1400);
+            })
+            .catch(() => {});
+        };
 
-        var copyButtons = document.querySelectorAll("[data-copy]");
-        copyButtons.forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            var el = document.querySelector(btn.getAttribute("data-copy"));
+        document.querySelectorAll("[data-copy]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const el = document.querySelector(btn.getAttribute("data-copy"));
             if (el) copyText(el.textContent.trim(), btn);
           });
         });
 
-        var codeCopy = document.getElementById("code-copy");
+        const codeCopy = document.getElementById("code-copy");
         if (codeCopy) {
-          codeCopy.addEventListener("click", function () {
-            var active = panels.find(function (p) { return !p.hidden; });
+          codeCopy.addEventListener("click", () => {
+            const active = panels.find((p) => !p.hidden);
             if (active) copyText(active.textContent.trim(), codeCopy);
           });
         }
